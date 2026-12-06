@@ -1,0 +1,14 @@
+# 비밀 정보
+.env
+
+# 파이썬 부산물
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 파이 검증 키
+validation-key.txt
+
+# OS
+.DS_Store

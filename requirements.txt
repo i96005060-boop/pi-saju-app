@@ -1,0 +1,6 @@
+flask>=3.0,<4.0
+requests>=2.31
+python-dotenv>=1.0
+# 아래는 무료 클라우드(Render 등)에서 쓰는 실행 프로그램입니다.
+# 내 PC에서 `python server.py` 로 실행할 때는 없어도 됩니다.
+gunicorn>=21.2

@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#f6f1e7" />
+<title>사주 한 스푼 · Pi 사주 앱</title>
+<style>
+  :root{
+    --bg:#f6f1e7; --surface:#fffdf8; --surface-2:#efe7d8; --ink:#241e18; --muted:#6e6357;
+    --border:#ded2bf; --gold:#a9791f; --gold-soft:rgba(169,121,31,.13); --accent:#2c5e4f;
+    --accent-soft:rgba(44,94,79,.10);
+    --wood:#2d7a5e; --fire:#c9523b; --earth:#a9791f; --metal:#5f6b78; --water:#2b4c7e;
+    --shadow:0 8px 24px rgba(36,30,24,.06);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#151310; --surface:#211e1a; --surface-2:#2b2620; --ink:#f2ece1; --muted:#a99f91;
+      --border:#3a3229; --gold:#d4a64a; --gold-soft:rgba(212,166,74,.15); --accent:#5aa98d;
+      --accent-soft:rgba(90,169,141,.13);
+      --wood:#49a682; --fire:#e06b53; --earth:#d6a242; --metal:#9ba5b0; --water:#6d95d1;
+      --shadow:0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    line-height:1.55;-webkit-text-size-adjust:100%}
+  body{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 14px 0}
+  @media (min-width:900px){ .wrap{max-width:860px} }
+
+  /* header */
+  .header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .seal{width:40px;height:40px;border-radius:12px;background:var(--accent);color:#fff;
+    display:grid;place-items:center;font-weight:700;font-size:19px;flex:0 0 auto;
+    box-shadow:var(--shadow);font-family:"Batang","AppleMyungjo",serif}
+  .brand h1{margin:0;font-size:19px;letter-spacing:-.02em;font-family:"Batang","AppleMyungjo",serif}
+  .brand p{margin:0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .head-right{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border);background:var(--surface);
+    color:var(--muted);border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer;
+    white-space:nowrap;transition:.15s}
+  .chip:hover{border-color:var(--gold)}
+  .chip.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .chip.gold{color:var(--gold);border-color:var(--gold);background:var(--gold-soft)}
+  #login-btn{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* banner */
+  .banner{border-radius:14px;padding:11px 13px;font-size:12.5px;margin-bottom:12px;
+    background:var(--gold-soft);border:1px solid var(--gold);color:var(--ink);line-height:1.5}
+  .banner b{color:var(--gold)}
+  .banner.green{background:var(--accent-soft);border-color:var(--accent)}
+  .banner.green b{color:var(--accent)}
+  .hidden{display:none !important}
+
+  /* tabs */
+  .tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab-btn{border:1px solid var(--border);background:var(--surface);color:var(--muted);
+    padding:8px 13px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:.15s}
+  .tab-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  .panel{display:none}
+  .panel.active{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* cards */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    padding:15px;box-shadow:var(--shadow);margin-bottom:12px}
+  .card-title{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-family:"Batang","AppleMyungjo",serif;font-size:15.5px;font-weight:700;margin:0 0 3px}
+  .card-sub{margin:0 0 12px;font-size:12px;color:var(--muted)}
+  .mini{font-size:11.5px;color:var(--muted)}
+  .gold-text{color:var(--gold)}
+
+  /* form */
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;background:var(--surface-2)}
+  .seg button{border:0;background:transparent;color:var(--muted);padding:7px 15px;font-size:13px;font-weight:600;cursor:pointer}
+  .seg button.on{background:var(--ink);color:var(--bg)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:4px;flex:1 1 84px;min-width:0}
+  .field label{font-size:11.5px;font-weight:600;color:var(--muted)}
+  input[type=number],select{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:10px;
+    background:var(--surface);color:var(--ink);font-size:14px;font-family:inherit;appearance:none}
+  input[type=number]:focus,select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  .check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);cursor:pointer;margin-top:8px}
+  .btn{border:0;border-radius:12px;padding:12px 18px;font-size:14.5px;font-weight:700;font-family:inherit;
+    cursor:pointer;width:100%;transition:.15s;margin-top:12px}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.gold{background:var(--gold);color:#fff}
+  .btn.ghost{background:var(--surface-2);color:var(--ink);border:1px solid var(--border)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.small{width:auto;padding:8px 14px;font-size:12.5px;margin:0}
+
+  /* pillars */
+  .pillars{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:6px 0 4px}
+  .pillar{border:1px solid var(--border);border-radius:13px;padding:9px 4px;text-align:center;background:var(--surface-2)}
+  .pillar .plabel{font-size:10.5px;color:var(--muted);font-weight:600;margin-bottom:5px}
+  .pillar .han{font-size:27px;font-weight:700;line-height:1.15;font-family:"Batang","AppleMyungjo",serif}
+  .pillar .kr{font-size:10.5px;color:var(--muted)}
+  .pillar .ss{font-size:10px;color:var(--gold);margin-top:3px;min-height:13px}
+  .pillar.me{border-color:var(--accent);background:var(--accent-soft)}
+  .el-wood{color:var(--wood)} .el-fire{color:var(--fire)} .el-earth{color:var(--earth)}
+  .el-metal{color:var(--metal)} .el-water{color:var(--water)}
+
+  .profile-line{font-size:12.5px;color:var(--muted);margin:8px 0 0;text-align:center}
+
+  /* element bars */
+  .elbars{margin-top:10px;display:grid;gap:5px}
+  .elrow{display:grid;grid-template-columns:22px 1fr 26px;align-items:center;gap:7px;font-size:12px}
+  .track{height:7px;border-radius:99px;background:var(--surface-2);overflow:hidden;border:1px solid var(--border)}
+  .fill{height:100%;border-radius:99px;transition:width .5s ease}
+  .fill.el-wood{background:var(--wood)} .fill.el-fire{background:var(--fire)} .fill.el-earth{background:var(--earth)}
+  .fill.el-metal{background:var(--metal)} .fill.el-water{background:var(--water)}
+
+  /* text blocks */
+  .prose{font-size:13.5px;line-height:1.7}
+  .prose p{margin:0 0 9px}
+  .prose p:last-child{margin-bottom:0}
+  .prose strong{color:var(--accent)}
+  .tip-box{border-radius:12px;background:var(--gold-soft);border:1px dashed var(--gold);
+    padding:10px 12px;font-size:12.5px;line-height:1.6}
+
+  /* scores */
+  .scores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+  .score{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:9px 4px;text-align:center}
+  .score .k{font-size:10.5px;color:var(--muted)}
+  .score .v{font-size:16px;font-weight:700;color:var(--accent);margin-top:1px}
+
+  /* tarot */
+  .tarot-deck{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}
+  .tcard{aspect-ratio:2/3;border-radius:14px;border:1px solid var(--border);cursor:pointer;
+    background:linear-gradient(160deg,var(--accent) 0%,#1d4539 100%);
+    display:grid;place-items:center;color:#f6f1e7;position:relative;overflow:hidden;transition:.2s}
+  .tcard:active{transform:scale(.97)}
+  .tcard::after{content:"";position:absolute;inset:7px;border:1px solid rgba(246,241,231,.28);border-radius:9px}
+  .tcard .face{font-size:26px;opacity:.85}
+  .tcard.revealed{background:var(--surface);color:var(--ink);cursor:default}
+  .tcard.revealed::after{border-color:var(--border)}
+  .tcard .inside{text-align:center;padding:8px;font-size:11px;line-height:1.4}
+  .tcard .inside .sym{font-size:24px;display:block;margin-bottom:4px}
+  .tcard .inside .nm{font-weight:700;font-size:11.5px}
+
+  /* paid */
+  .lockcard{border:1px solid var(--gold);background:var(--gold-soft);border-radius:16px;padding:15px}
+  .price{font-size:13px;color:var(--gold);font-weight:700}
+  .tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;
+    background:var(--accent);color:#fff;vertical-align:middle;margin-left:5px}
+  .tag.paid{background:var(--gold)}
+  .buy-row{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+
+  /* overlay */
+  .overlay{position:fixed;inset:0;background:rgba(20,17,13,.55);display:none;place-items:center;z-index:50;padding:18px}
+  .overlay.on{display:grid}
+  .modal{background:var(--surface);border-radius:20px;max-width:400px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .modal h3{margin:0 0 4px;font-size:17px;font-family:"Batang","AppleMyungjo",serif}
+  .modal .sub{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .steps{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:9px}
+  .steps li{display:flex;gap:9px;align-items:flex-start;font-size:13px;color:var(--muted)}
+  .steps li .dot{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--border);
+    display:grid;place-items:center;font-size:10px;flex:0 0 auto;margin-top:1px}
+  .steps li.now{color:var(--ink);font-weight:600}
+  .steps li.now .dot{border-color:var(--accent);background:var(--accent);color:#fff}
+  .steps li.done{color:var(--ink)}
+  .steps li.done .dot{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .steps li.err .dot{border-color:var(--fire);color:var(--fire)}
+  .pay-meta{font-size:11.5px;color:var(--muted);border-top:1px solid var(--border);padding-top:10px;word-break:break-all}
+
+  /* toast */
+  #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);
+    padding:10px 16px;border-radius:99px;font-size:12.5px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:88vw;text-align:center}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+
+  footer{margin:18px 0 6px;text-align:center;font-size:11px;color:var(--muted);line-height:1.7}
+  .empty{text-align:center;padding:26px 10px;color:var(--muted);font-size:13px}
+  .empty .big{font-size:30px;display:block;margin-bottom:8px}
+  .divider{height:1px;background:var(--border);margin:12px 0}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--border)}
+  .kv:last-child{border-bottom:0}
+  .kv span:first-child{color:var(--muted)}
+  .kv span:last-child{font-weight:600;text-align:right}
+  @media (min-width:820px){ .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <div class="brand">
+      <div class="seal">命</div>
+      <div>
+        <h1>사주 한 스푼</h1>
+        <p id="brand-sub">파이오니어를 위한 오늘의 사주 · Pi Network</p>
+      </div>
+    </div>
+    <div class="head-right">
+      <button class="chip" id="login-btn">Pi 로그인</button>
+    </div>
+  </header>
+
+  <div id="mode-banner" class="banner hidden"></div>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="saju">내 사주</button>
+    <button class="tab-btn" data-tab="today">오늘의 운세</button>
+    <button class="tab-btn" data-tab="tarot">원카드 타로</button>
+    <button class="tab-btn" data-tab="compat">궁합</button>
+    <button class="tab-btn" data-tab="deep">심층 리포트 <span class="gold-text">π</span></button>
+  </nav>
+
+  <!-- ============ TAB 1: 내 사주 ============ -->
+  <section class="panel active" id="tab-saju">
+    <div class="card">
+      <div class="card-title">태어난 정보 입력</div>
+      <p class="card-sub">생년월일만 넣어도 기본 사주가 나와요. 시간까지 알면 시주(8글자)까지 봐드려요.</p>
+
+      <div class="row" style="margin-bottom:10px">
+        <div class="seg" id="cal-seg">
+          <button class="on" data-cal="solar">양력</button>
+          <button data-cal="lunar">음력</button>
+        </div>
+        <label class="check hidden" id="leap-wrap" style="margin:0">
+          <input type="checkbox" id="is-leap" /> 윤달
+        </label>
+      </div>
+
+      <div class="row">
+        <div class="field"><label for="b-year">년</label><input type="number" id="b-year" placeholder="1982" min="1901" max="2100" inputmode="numeric" /></div>
+        <div class="field"><label for="b-month">월</label><input type="number" id="b-month" placeholder="3" min="1" max="12" inputmode="numeric" /></div>
+        <div class="field"><label for="b-day">일</label><input type="number" id="b-day" placeholder="29" min="1" max="31" inputmode="numeric" /></div>
+      </div>
+
+      <div class="row" style="margin-top:9px">
+        <div class="field"><label for="b-hour">태어난 시 (0~23시)</label><input type="number" id="b-hour" placeholder="14" min="0" max="23" inputmode="numeric" /></div>
+        <div class="field"><label for="b-min">분</label><input type="number" id="b-min" placeholder="0" min="0" max="59" inputmode="numeric" /></div>
+      </div>
+      <label class="check"><input type="checkbox" id="no-time" /> 태어난 시간을 몰라요 (시주 없이 6글자로 봐요)</label>
+
+      <div class="row" style="margin-top:10px">
+        <div class="field" style="flex:1 1 140px">
+          <label for="b-gender">성별 (대운 흐름 계산에만 써요)</label>
+          <select id="b-gender"><option value="f">여성</option><option value="m">남성</option></select>
+        </div>
+      </div>
+
+      <button class="btn primary" id="calc-saju">사주 보기</button>
+      <p class="mini" style="margin:8px 0 0">음력은 윤달까지 반영해 양력으로 바꿔 계산해요. 생일이 음력이면 ‘음력’을 눌러 주세요.</p>
+    </div>
+
+    <div id="saju-result"></div>
+  </section>
+
+  <!-- ============ TAB 2: 오늘의 운세 ============ -->
+  <section class="panel" id="tab-today">
+    <div id="today-result"></div>
+  </section>
+
+  <!-- ============ TAB 3: 타로 ============ -->
+  <section class="panel" id="tab-tarot">
+    <div class="card">
+      <div class="card-title"><span>오늘의 원카드 타로</span><button class="chip" id="reset-tarot">다시 뽑기</button></div>
+      <p class="card-sub">질문 주제를 고르고, 끌리는 카드 한 장을 눌러 보세요.</p>
+      <div class="row" id="tarot-topics" style="gap:6px"></div>
+      <div class="tarot-deck" id="tarot-deck"></div>
+      <div id="tarot-desc"></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 4: 궁합 ============ -->
+  <section class="panel" id="tab-compat">
+    <div class="card">
+      <div class="card-title">간단 궁합 보기</div>
+      <p class="card-sub">상대방 생년월일을 넣으면 띠·일간으로 궁합을 봐드려요. 내 사주를 먼저 입력하면 더 정확해요.</p>
+      <div class="row" style="margin-bottom:10px">
+        <div class="seg" id="cal-seg2">
+          <button class="on" data-cal2="solar">양력</button>
+          <button data-cal2="lunar">음력</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="c-year">년</label><input type="number" id="c-year" placeholder="1984" min="1901" max="2100" inputmode="numeric" /></div>
+        <div class="field"><label for="c-month">월</label><input type="number" id="c-month" placeholder="5" min="1" max="12" inputmode="numeric" /></div>
+        <div class="field"><label for="c-day">일</label><input type="number" id="c-day" placeholder="15" min="1" max="31" inputmode="numeric" /></div>
+      </div>
+      <label class="check"><input type="checkbox" id="c-no-time" checked /> 상대방 태어난 시간은 몰라요</label>
+      <div class="row hidden" id="c-time-row" style="margin-top:8px">
+        <div class="field"><label for="c-hour">시</label><input type="number" id="c-hour" placeholder="12" min="0" max="23" inputmode="numeric" /></div>
+        <div class="field"><label for="c-min">분</label><input type="number" id="c-min" placeholder="0" min="0" max="59" inputmode="numeric" /></div>
+      </div>
+      <button class="btn primary" id="calc-compat">궁합 보기</button>
+    </div>
+    <div id="compat-result"></div>
+  </section>
+
+  <!-- ============ TAB 5: 심층 리포트 (유료) ============ -->
+  <section class="panel" id="tab-deep">
+    <div id="deep-result"></div>
+  </section>
+
+  <footer>
+    <div id="server-status" class="mini">서버 상태 확인 중…</div>
+    <div style="margin-top:4px">운세는 재미와 참고용이에요. 중요한 결정은 현실의 기준으로 판단해 주세요.</div>
+    <div style="margin-top:2px">© 사주 한 스푼 · Pi Network Staging 앱 (테스트 파이로 결제)</div>
+  </footer>
+</div>
+
+<!-- 결제 진행 모달 -->
+<div class="overlay" id="pay-overlay">
+  <div class="modal">
+    <h3 id="pay-title">결제 진행 중</h3>
+    <p class="sub" id="pay-sub">Pi 결제창이 열립니다. 화면 안내를 따라 주세요.</p>
+    <ul class="steps" id="pay-steps"></ul>
+    <div id="pay-msg" class="mini" style="margin-bottom:10px"></div>
+    <button class="btn ghost" id="pay-close">닫기</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<script src="/lib/lunar.js"></script>
+<script>
+/* =====================================================================
+   사주 한 스푼 · 프론트엔드
+   ---------------------------------------------------------------------
+   ※ Pi SDK 설정 ------------------------------------------------------
+   - sandbox: true  → 테스트넷(Staging) 앱과 연결됩니다. (지금 단계)
+   - 실제 출시(Production)할 때는 sandbox: false 로 바꾸고,
+     프로덕션 앱을 새로 만들어 그 콘솔의 API 키를 서버 .env 에 넣습니다.
+   ===================================================================== */
+const PI_SANDBOX = true;                 // ← 테스트넷이면 true, 실제 출시면 false
+
+// 지금 앱이 어디에서 실행 중인지 구분합니다.
+//  - Pi Browser 안에서 직접 열었거나 샌드박스(iframe) 안이면 Pi 기능을 쓸 수 있어요.
+//  - 일반 브라우저(크롬/사파리)로 열면 ‘미리보기 모드’로 무료 기능만 동작합니다.
+const IN_PI_BROWSER = /PiBrowser|Pi Browser/i.test(navigator.userAgent || "");
+const IN_IFRAME = (()=>{ try { return window.top !== window.self; } catch(e){ return true; } })();
+const PRODUCTS = {
+  deep:   { key: "deep",   name: "심층 사주 리포트", amount: 0.1 },
+  compat: { key: "compat", name: "궁합 심층 리포트", amount: 0.1 }
+};
+
+/* ---------- 기본 데이터 ---------- */
+const STEMS = ["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+const STEM_KR = ["갑","을","병","정","무","기","경","신","임","계"];
+const STEM_EL = ["목","목","화","화","토","토","금","금","수","수"];
+const STEM_YY = [1,0,1,0,1,0,1,0,1,0];
+const BRANCHES = ["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+const BRANCH_KR = ["자","축","인","묘","진","사","오","미","신","유","술","해"];
+const BRANCH_EL = ["수","토","목","목","토","화","화","토","금","금","토","수"];
+const BRANCH_MAIN = [9,5,0,1,4,2,6,5,7,8,4,8];
+const ZODIAC = ["쥐","소","호랑이","토끼","용","뱀","말","양","원숭이","닭","개","돼지"];
+const EL_ORDER = ["목","화","토","금","수"];
+const EL_CLASS = { 목:"el-wood", 화:"el-fire", 토:"el-earth", 금:"el-metal", 수:"el-water" };
+const SAENG = { 목:"화", 화:"토", 토:"금", 금:"수", 수:"목" };  // 상생
+const GEUK  = { 목:"토", 토:"수", 수:"화", 화:"금", 금:"목" };  // 상극
+const SHISHEN_GROUP = {
+  "비견":"비겁","겁재":"비겁","식신":"식상","상관":"식상","편재":"재성","정재":"재성",
+  "편관":"관성","정관":"관성","편인":"인성","정인":"인성"
+};
+
+const STEM_PROFILE = {
+  甲:{img:"곧게 하늘로 뻗는 큰 나무", strong:"소신이 뚜렷하고 책임감이 강해요. 남이 못 하는 일을 앞장서서 시작하는 힘이 있습니다.",
+      weak:"고집이 세 보일 수 있으니, 한 번씩 남의 방식을 들어 보면 신뢰가 커져요."},
+  乙:{img:"바람에 유연하게 휘는 덩굴과 풀", strong:"눈치가 빠르고 적응력이 뛰어나요. 어디에 심겨도 꽃을 피우는 끈기가 있습니다.",
+      weak:"속마음을 참다가 지칠 수 있으니, 작은 불편도 그때그때 말하는 연습이 필요해요."},
+  丙:{img:"한낮의 밝은 태양", strong:"에너지가 밝고 표현이 시원해요. 사람을 모으고 분위기를 살리는 힘이 있습니다.",
+      weak:"조급해지면 일을 벌였다가 놓칠 수 있어요. 시작 전에 마무리 날짜를 정해 두세요."},
+  丁:{img:"어둠을 밝히는 촛불", strong:"섬세하고 따뜻해요. 한 사람, 한 가지 일에 깊이 집중하는 힘이 있습니다.",
+      weak:"감정의 온도차가 크니, 예민해질 때는 판단을 하루 미루는 게 좋아요."},
+  戊:{img:"듬직하게 자리한 산", strong:"믿음직하고 쉽게 흔들리지 않아요. 사람들이 기대고 싶어 하는 안정감이 있습니다.",
+      weak:"변화에 늦게 반응할 수 있어요. 새 소식은 일단 접해 보는 습관이 도움이 됩니다."},
+  己:{img:"곡식을 키우는 기름진 밭", strong:"실속 있고 챙길 것을 잘 챙겨요. 배려가 세심해서 주변이 편안해집니다.",
+      weak:"걱정이 앞서면 결정이 늦어져요. ‘70%면 시작’ 규칙을 정해 두면 좋아요."},
+  庚:{img:"단단한 바위와 벼린 칼", strong:"결단이 빠르고 정의감이 있어요. 어려운 상황에서 기준을 세우는 힘이 있습니다.",
+      weak:"말이 직선적이라 오해를 살 수 있어요. 결론 전에 한 문장만 부드럽게 덧붙여 보세요."},
+  辛:{img:"정교하게 세공된 보석", strong:"감각과 완성도가 뛰어나요. 디테일을 살리는 힘이 다른 사람과 다릅니다.",
+      weak:"완벽하지 않으면 시작을 못 할 수 있어요. 일단 초안을 만들고 다듬는 순서가 좋아요."},
+  壬:{img:"넓고 깊은 바다", strong:"스케일이 크고 생각이 깊어요. 큰 흐름을 읽고 사람을 품는 힘이 있습니다.",
+      weak:"마무리가 느슨해질 수 있어요. 작은 일은 체크리스트로 끝을 확인하세요."},
+  癸:{img:"조용히 스며드는 이슬비", strong:"직관이 예민하고 감수성이 풍부해요. 남들이 놓친 것을 먼저 알아챕니다.",
+      weak:"생각이 많아 실행이 늦어질 수 있어요. 5분이라도 몸을 먼저 움직여 보세요."}
+};
+
+const DAY_BRANCH_PROFILE = {
+  子:"자수(子水) 일지 — 밤에 머리가 맑아지고 생각이 깊어요. 속마음을 쉽게 드러내지 않지만 한번 마음을 열면 오래갑니다.",
+  丑:"축토(丑土) 일지 — 느리지만 단단하게 쌓아 올리는 힘이 있어요. 겉은 무뚝뚝해도 속은 정이 많습니다.",
+  寅:"인목(寅木) 일지 — 시작하는 힘과 패기가 좋아요. 생각보다 몸이 먼저 움직이는 추진형입니다.",
+  卯:"묘목(卯木) 일지 — 부드럽고 섬세하며 미적 감각이 좋아요. 관계의 분위기를 잘 읽습니다.",
+  辰:"진토(辰土) 일지 — 저장과 확장을 함께 가진 그릇이에요. 큰 그림을 그리고 사람을 모으는 힘이 있습니다.",
+  巳:"사화(巳火) 일지 — 머리가 빠르고 말이 분명해요. 속으로 계산이 빠르고 승부욕이 있습니다.",
+  午:"오화(午火) 일지 — 에너지가 넘치고 표현이 화려해요. 쉬지 않고 달리니 중간중간 충전이 필요합니다.",
+  未:"미토(未土) 일지 — 정을 중시하고 챙기는 마음이 깊어요. 속으로 삭이지 않도록 해야 합니다.",
+  申:"신금(申金) 일지 — 판단이 정확하고 손끝이 야무져요. 기준이 분명해 주변의 신뢰를 받습니다.",
+  酉:"유금(酉金) 일지 — 완성도에 대한 감각이 뛰어나요. 깔끔하고 정돈된 것을 좋아합니다.",
+  戌:"술토(戌土) 일지 — 책임감과 의리가 강해요. 맡은 일은 끝까지 해내는 편입니다.",
+  亥:"해수(亥水) 일지 — 생각이 넓고 상상력이 풍부해요. 남의 감정을 잘 헤아립니다."
+};
+
+const EL_ADVICE = {
+  부족: {
+    목:"새로운 시작과 배움을 의식적으로 늘려 보세요. 아침 산책, 독서, 초록 식물이 기운을 채워 줍니다.",
+    화:"표현과 즐거움을 아끼지 마세요. 좋아하는 사람에게 먼저 연락하고, 햇빛 쬐는 시간을 늘려 보세요.",
+    토:"생활의 리듬과 저축을 단단히 하세요. 정해진 시간에 먹고 자는 것만으로도 마음이 안정됩니다.",
+    금:"정리와 마무리를 습관으로 만드세요. 안 쓰는 물건을 버리고, 약속 시간을 지키는 작은 결단이 힘이 됩니다.",
+    수:"쉬는 시간과 생각할 시간을 확보하세요. 물을 가까이하고, 밤에 혼자 정리하는 시간이 보약입니다."
+  },
+  과다: {
+    목:"생각과 계획이 많아 몸이 따라가지 못할 수 있어요. 하나를 정해 끝내는 연습이 필요합니다.",
+    화:"열정이 앞서 지치기 쉬워요. 일정 사이에 빈 시간을 꼭 넣어 두세요.",
+    토:"맡은 일을 다 떠안기 쉬워요. ‘내 몫’을 정해 두고 거절하는 연습이 필요합니다.",
+    금:"기준이 높아 나와 남을 몰아붙일 수 있어요. 80점에서 멈추는 연습이 좋습니다.",
+    수:"생각이 많아 결정이 늦어질 수 있어요. 중요한 일은 마감을 먼저 정해 두세요."
+  }
+};
+
+const SHISHEN_TEXT = {
+  비겁:"자기 주관이 뚜렷하고 승부욕이 있어요. 내 사람과 내 편을 확실히 챙기는 힘이 있습니다.",
+  식상:"표현력과 아이디어가 풍부해요. 말과 글로 사람을 움직이는 재능이 있습니다.",
+  재성:"현실 감각과 재테크 감각이 좋아요. 숫자와 거래를 두려워하지 않습니다.",
+  관성:"책임감이 강하고 조직의 규칙을 잘 지켜요. 맡은 자리에서 인정받는 구조입니다.",
+  인성:"배움과 보호를 잘 받는 구조예요. 생각이 깊고 사람을 편하게 해 줍니다."
+};
+
+const CAREER_TEXT = {
+  관성:"조직·공공·관리·전문직처럼 책임과 기준이 중요한 일에서 인정받기 좋아요.",
+  식상:"창작·교육·콘텐츠·서비스처럼 표현과 기획이 중심인 일이 잘 맞아요.",
+  재성:"영업·유통·투자·자영업처럼 숫자와 거래를 다루는 일에 강점이 있어요.",
+  인성:"연구·기획·상담·교육처럼 배움과 사고가 중심인 일이 어울려요.",
+  비겁:"혼자 주도하는 사업이나 전문 기술직에서 힘을 발휘해요."
+};
+
+const HEALTH_PART = { 목:"간·눈·담", 화:"심장·혈관·수면", 토:"위·소화", 금:"폐·피부·호흡기", 수:"신장·방광·허리" };
+
+const TAROT = [
+  { sym:"☀️", name:"The Sun (태양)", msg:"막혀 있던 일에 밝은 빛이 들어와요. 숨기지 말고 솔직하게 표현할수록 좋은 결과가 따라옵니다." },
+  { sym:"🌟", name:"The Star (별)", msg:"조급함을 내려놓으면 원하는 방향이 자연스럽게 열려요. 오늘은 나를 믿고 한 걸음만 내디뎌 보세요." },
+  { sym:"⚖️", name:"Justice (정의)", msg:"감정보다 기준이 빛나는 날이에요. 돈이나 약속, 계약 관련해서 꼼꼼히 따져보면 유리합니다." },
+  { sym:"🌙", name:"The Moon (달)", msg:"직감이 예민해져 있어요. 겉으로 보이는 말보다 내 마음속 첫 느낌을 믿어 보세요." },
+  { sym:"🎡", name:"Wheel of Fortune (운명의 수레바퀴)", msg:"작은 우연이 좋은 기회로 이어져요. 평소 안 가던 길, 새로운 제안에 가볍게 응해 보세요." },
+  { sym:"🌿", name:"The Empress (여황제)", msg:"풍요와 여유가 따르는 카드예요. 맛있는 걸 먹거나 스스로를 돌보는 시간이 행운을 부릅니다." },
+  { sym:"⚔️", name:"The Chariot (전차)", msg:"밀고 나가면 뚫려요. 다만 방향을 먼저 정하고 출발해야 힘이 낭비되지 않습니다." },
+  { sym:"🏺", name:"Temperance (절제)", msg:"속도를 조절할 때 답이 보여요. 극단보다 중간을 택하면 오히려 빠릅니다." },
+  { sym:"🔮", name:"The Magician (마법사)", msg:"이미 가진 것만으로도 충분히 해낼 수 있어요. 지금 손에 있는 재료를 세어 보세요." },
+  { sym:"🕯️", name:"The Hermit (은둔자)", msg:"혼자만의 시간이 답을 줍니다. 사람을 만나기보다 정리하고 생각하는 하루가 좋아요." },
+  { sym:"🦁", name:"Strength (힘)", msg:"세게 밀지 않아도 이겨요. 부드러운 고집이 가장 강한 힘입니다." },
+  { sym:"💐", name:"The Lovers (연인)", msg:"선택의 순간이에요. 머리로 계산한 답보다 마음이 편한 쪽을 고르세요." }
+];
+
+const TOPICS = ["오늘의 전체", "일·재물", "인간관계", "올해 흐름"];
+const TOPIC_LINE = {
+  "오늘의 전체":"오늘 하루의 흐름으로 읽어 주세요.",
+  "일·재물":"일과 돈에 관한 질문으로 읽어 주세요.",
+  "인간관계":"사람과의 관계에 초점을 맞춰 읽어 주세요.",
+  "올해 흐름":"앞으로의 방향을 길게 보는 카드로 읽어 주세요."
+};
+
+/* ---------- 상태 ---------- */
+const state = {
+  chart:null, partner:null, user:null, piReady:false, piContext:"preview",
+  unlocked:new Set(), receipts:{}, cal:"solar", cal2:"solar",
+  topic:TOPICS[0], tarotPicked:false, tarotCards:[]
+};
+
+/* ---------- 작은 도구들 ---------- */
+const $ = (s, el=document)=>el.querySelector(s);
+const $$ = (s, el=document)=>[...el.querySelectorAll(s)];
+function esc(v){ return String(v).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function pad(n){ return String(n).padStart(2,"0"); }
+function stemIdx(ch){ return STEMS.indexOf(ch); }
+function branchIdx(ch){ return BRANCHES.indexOf(ch); }
+function elOfStem(ch){ return STEM_EL[stemIdx(ch)]; }
+function elOfBranch(ch){ return BRANCH_EL[branchIdx(ch)]; }
+function hash(str){ let h=2166136261; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619);} return Math.abs(h); }
+function clamp(n,a,b){ return Math.max(a,Math.min(b,n)); }
+
+// 한국어 조사 자동 선택: josa("목",["이","가"]) → "목이"
+function hasBatchim(word){
+  const w = String(word).trim();
+  const code = w.charCodeAt(w.length - 1);
+  if (code < 0xAC00 || code > 0xD7A3) return false;
+  return (code - 0xAC00) % 28 !== 0;
+}
+function josa(word, pair){ return word + (hasBatchim(word) ? pair[0] : pair[1]); }
+
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return this._m ? this._m[k] : null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){ this._m=this._m||{}; this._m[k]=v; } }
+};
+
+function toast(msg, ms=2200){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove("on"), ms);
+}
+
+/* ---------- 사주 계산 ---------- */
+// 한국 만세력 기준 시주: 자시 23:30~01:29, 축시 01:30~03:29 … (30분 이동)
+function koreanHourBranch(hour, minute){
+  const t = hour*60 + minute;
+  // 23:30 이후는 자시(0), 01:30~03:29 축시(1) …
+  const shifted = (t + 30) % 1440;          // 30분 앞으로 밀면 자시가 0시 정각에서 시작
+  return Math.floor(shifted / 120) % 12;
+}
+
+function buildChart(input){
+  const { y, m, d, hour, minute } = input;
+  let solar;
+  if (input.isLunar){
+    const lunar = Lunar.fromYmd(y, input.isLeap ? -m : m, d);
+    solar = lunar.getSolar();
+  } else {
+    solar = Solar.fromYmd(y, m, d);
+  }
+
+  let dayBase = solar;
+  const known = !input.unknownTime;
+  if (known && (hour > 23 || (hour === 23 && minute >= 30))){
+    // 23:30부터는 다음 날 일진으로 봅니다(한국 만세력 관례)
+    dayBase = solar.next(1);
+  }
+
+  const lunarOfDate = dayBase.getLunar();
+  const ec = lunarOfDate.getEightChar();
+  const yearGz = ec.getYear();
+  const monthGz = ec.getMonth();
+  const dayGz = ec.getDay();
+
+  let timeGz = null, hourBranch = null;
+  if (known){
+    hourBranch = koreanHourBranch(hour, minute);
+    const ds = stemIdx(dayGz[0]);
+    const hs = ((ds % 5) * 2 + hourBranch) % 10;
+    timeGz = STEMS[hs] + BRANCHES[hourBranch];
+  }
+
+  const pillars = [
+    { key:"year",  label:"년주", gz:yearGz },
+    { key:"month", label:"월주", gz:monthGz },
+    { key:"day",   label:"일주", gz:dayGz, me:true },
+    { key:"time",  label:"시주", gz:timeGz }
+  ];
+
+  const counts = { 목:0, 화:0, 토:0, 금:0, 수:0 };
+  pillars.forEach(p=>{
+    if (!p.gz) return;
+    counts[elOfStem(p.gz[0])]++;
+    counts[elOfBranch(p.gz[1])]++;
+  });
+
+  const chart = {
+    input,
+    solarY:solar.getYear(), solarM:solar.getMonth(), solarD:solar.getDay(),
+    yearGz, monthGz, dayGz, timeGz, hourBranch,
+    pillars,
+    dayStem: dayGz[0], dayBranch: dayGz[1],
+    dayEl: elOfStem(dayGz[0]),
+    yearBranch: yearGz[1],
+    zodiac: ZODIAC[branchIdx(yearGz[1])],
+    counts,
+    knownTime: known,
+    gender: input.gender,
+    strengths:{},
+    lunarInfo: (()=>{ try{ return { y:lunarOfDate.getYear(), m:Math.abs(lunarOfDate.getMonth()), d:lunarOfDate.getDay(), leap:lunarOfDate.getMonth()<0 }; }catch(e){ return null; } })()
+  };
+
+  chart.shishen = pillars.map(p=>{
+    if (!p.gz) return { stem:null, branch:null };
+    return {
+      stem: shishenName(chart.dayStem, p.gz[0]),
+      branch: shishenName(chart.dayStem, STEMS[BRANCH_MAIN[branchIdx(p.gz[1])]])
+    };
+  });
+
+  const groups = { 비겁:0, 식상:0, 재성:0, 관성:0, 인성:0 };
+  chart.shishen.forEach(s=>{
+    if (s.stem) groups[SHISHEN_GROUP[s.stem]]++;
+    if (s.branch) groups[SHISHEN_GROUP[s.branch]]++;
+  });
+  chart.groups = groups;
+
+  // 신강/신약: 나를 돕는 기운(비겁+인성) vs 쓰는 기운
+  const support = groups.비겁 + groups.인성;
+  const drain = groups.식상 + groups.재성 + groups.관성;
+  chart.strong = support >= drain ? "신강" : "신약";
+  return chart;
+}
+
+function shishenName(dayStem, other){
+  if (!other) return null;
+  const de = elOfStem(dayStem), oe = elOfStem(other);
+  const same = STEM_YY[stemIdx(dayStem)] === STEM_YY[stemIdx(other)];
+  if (de === oe) return same ? "비견" : "겁재";
+  if (SAENG[de] === oe) return same ? "식신" : "상관";
+  if (GEUK[de] === oe) return same ? "편재" : "정재";
+  if (GEUK[oe] === de) return same ? "편관" : "정관";
+  if (SAENG[oe] === de) return same ? "편인" : "정인";
+  return null;
+}
+
+function strongestWeakest(counts){
+  let max=EL_ORDER[0], min=EL_ORDER[0];
+  EL_ORDER.forEach(el=>{
+    if (counts[el] > counts[max]) max = el;
+    if (counts[el] < counts[min]) min = el;
+  });
+  return { max, min, maxN:counts[max], minN:counts[min] };
+}
+
+/* ---------- 화면: 내 사주 ---------- */
+function renderSaju(){
+  const box = $("#saju-result");
+  const c = state.chart;
+  if (!c){
+    box.innerHTML = `<div class="card"><div class="empty"><span class="big">🥄</span>
+      태어난 정보를 입력하고 <b>사주 보기</b>를 눌러 주세요.<br>시간을 몰라도 6글자로 충분히 볼 수 있어요.</div></div>`;
+    return;
+  }
+
+  const pills = c.pillars.map((p, i)=>{
+    if (!p.gz){
+      return `<div class="pillar"><div class="plabel">${p.label}</div>
+        <div class="han" style="color:var(--muted)">?</div><div class="han" style="color:var(--muted)">?</div>
+        <div class="kr">시간 모름</div><div class="ss"></div></div>`;
+    }
+    const s = p.gz[0], b = p.gz[1];
+    const ss = c.shishen[i];
+    return `<div class="pillar ${p.me?"me":""}">
+      <div class="plabel">${p.label}${p.me?" · 나":""}</div>
+      <div class="han ${EL_CLASS[elOfStem(s)]}">${s}</div>
+      <div class="han ${EL_CLASS[elOfBranch(b)]}">${b}</div>
+      <div class="kr">${STEM_KR[stemIdx(s)]}${BRANCH_KR[branchIdx(b)]} (${elOfStem(s)}·${elOfBranch(b)})</div>
+      <div class="ss">${ss && ss.stem ? ss.stem : "&nbsp;"}</div>
+    </div>`;
+  }).join("");
+
+  const maxCount = Math.max(...EL_ORDER.map(e=>c.counts[e]), 1);
+  const bars = EL_ORDER.map(el=>`
+    <div class="elrow"><span class="${EL_CLASS[el]}">${el}</span>
+      <div class="track"><div class="fill ${EL_CLASS[el]}" style="width:${(c.counts[el]/maxCount)*100}%"></div></div>
+      <span class="mini" style="text-align:right">${c.counts[el]}</span></div>`).join("");
+
+  const st = STEM_PROFILE[c.dayStem];
+  const zw = strongestWeakest(c.counts);
+  const input = c.input;
+  const dateLabel = input.isLunar
+    ? `음력 ${input.y}.${pad(input.m)}.${pad(input.d)}${input.isLeap ? " (윤달)" : ""} → 양력 ${c.solarY}.${pad(c.solarM)}.${pad(c.solarD)}`
+    : `양력 ${input.y}.${pad(input.m)}.${pad(input.d)}`;
+  const timeLabel = c.knownTime ? `${pad(input.hour)}:${pad(input.minute)}생` : "시간 모름";
+
+  const freeTrait = `<p>${DAY_BRANCH_PROFILE[c.dayBranch]}</p>
+    <p>일간이 <strong>${STEM_KR[stemIdx(c.dayStem)]}${c.dayEl}(${c.dayStem})</strong>이라, ${st.img}의 기질을 타고났어요.
+    전체적으로 ${c.strong === "신강" ? "기운이 단단한 <b>신강(身强)</b> 구조라 내 힘으로 밀고 나가는 편이에요." : "주변의 도움과 흐름을 잘 타는 <b>신약(身弱)</b> 구조라 협력이 힘이 되는 편이에요."}</p>
+    <p class="mini">가장 많은 오행은 <b>${zw.max}</b>(${c.counts[zw.max]}개), 가장 적은 오행은 <b>${zw.min}</b>(${c.counts[zw.min]}개)예요.</p>`;
+
+  box.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span>사주 원국</span><span class="mini gold-text">${STEM_KR[stemIdx(c.dayStem)]}${c.dayEl} 일간 · ${c.zodiac}띠</span></div>
+      <div class="pillars">${pills}</div>
+      <p class="profile-line">${dateLabel} · ${timeLabel} · ${c.gender === "f" ? "여성" : "남성"}</p>
+      <div class="divider"></div>
+      <div class="mini" style="font-weight:700;margin-bottom:4px">오행 균형</div>
+      <div class="elbars">${bars}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">타고난 기질 <span class="mini">무료</span></div>
+      <div class="prose">${freeTrait}</div>
+      <div class="tip-box" style="margin-top:10px"><b>${zw.min} 기운 보충 팁</b><br>${EL_ADVICE[c.counts[zw.min] <= 1 ? "부족" : "과다"][zw.min]}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">더 깊이 보고 싶다면 <span class="tag paid">유료</span></div>
+      <p class="card-sub">십성 분석, 직업·재물·관계 흐름, 대운(10년 단위)까지 정리한 심층 리포트예요.</p>
+      <div class="buy-row">
+        <span class="price">🔒 ${PRODUCTS.deep.amount} π (테스트 파이)</span>
+        <button class="btn gold small" id="buy-deep-1">심층 리포트 열기</button>
+      </div>
+      <p class="mini" style="margin:8px 0 0">결제 후 이 기기에 계속 열려 있어요. Pi Browser에서 로그인한 뒤 결제할 수 있습니다.</p>
+    </div>`;
+
+  $("#buy-deep-1")?.addEventListener("click", ()=>purchase("deep", ()=>{ renderSaju(); renderDeep(); switchTab("deep"); }));
+}
+
+/* ---------- 화면: 오늘의 운세 ---------- */
+function todayInfo(chart){
+  const now = new Date();
+  const lunar = Solar.fromYmd(now.getFullYear(), now.getMonth()+1, now.getDate()).getLunar();
+  const gz = lunar.getDayInGanZhi ? lunar.getDayInGanZhi() : null;
+  const gzSafe = gz || "甲子";
+  const dayStem = gzSafe[0], dayBranch = gzSafe[1];
+  const rel = shishenName(chart.dayStem, dayStem);
+  const group = SHISHEN_GROUP[rel] || "비겁";
+  const seed = hash(`${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}|${chart.dayStem}${chart.dayBranch}`);
+
+  const base = 72 + (seed % 18);
+  const scores = [
+    { k:"총운", v:clamp(base, 60, 96) },
+    { k:"재물", v:clamp(base + ((seed>>3)%9) - 4, 55, 97) },
+    { k:"대인", v:clamp(base + ((seed>>5)%9) - 3, 55, 97) },
+    { k:"컨디션", v:clamp(base + ((seed>>7)%9) - 5, 50, 96) }
+  ];
+
+  const REL_TEXT = {
+    비겁:{ name:"비견·겁재", title:"내 힘이 강해지는 날",
+      body:"내 일에 집중하기 좋고, 동료와 경쟁이 생길 수 있어요. 남과 비교하기보다 내 속도에 맞춰 움직이면 성과가 남습니다." },
+    식상:{ name:"식신·상관", title:"표현이 술술 풀리는 날",
+      body:"말, 글, 아이디어가 잘 나와요. 미뤄 둔 연락이나 글쓰기, 콘텐츠 작업에 쓰면 좋습니다. 말이 지나치게 세지 않도록만 조심하세요." },
+    재성:{ name:"편재·정재", title:"돈과 성과가 움직이는 날",
+      body:"거래, 정산, 영업처럼 실속을 챙기는 일에 힘이 붙어요. 다만 충동지출이 늘기 쉬우니 장바구니는 하루 묵혀 두세요." },
+    관성:{ name:"편관·정관", title:"책임이 무거워지는 날",
+      body:"해야 할 일과 눈치 볼 일이 늘어나요. 하나를 끝내고 다음으로 넘어가면 오히려 편안합니다. 윗사람과의 약속은 메모해 두세요." },
+    인성:{ name:"편인·정인", title:"도움과 배움이 들어오는 날",
+      body:"누군가의 도움이나 좋은 정보가 들어와요. 배움, 정리, 휴식에 쓰기 좋은 날입니다. 생각만 하다 하루가 가니 한 가지만 실행해 보세요." }
+  };
+  const r = REL_TEXT[group];
+
+  const SLOTS = [
+    { name:"오전", text:"머리가 맑아요. 가장 미루고 싶었던 일 하나를 아침에 끝내면 하루가 가벼워집니다." },
+    { name:"오후", text:"사람과 부딪힐 수 있는 시간이에요. 말을 한 번 더 다듬고, 결정은 서두르지 마세요." },
+    { name:"저녁", text:"정리와 충전의 시간. 오늘 한 일 세 가지만 적어 보면 내일 계획이 저절로 잡힙니다." }
+  ];
+  const LUCKY = [
+    "따뜻한 차 한 잔 · 숫자 3, 8 · 연한 초록",
+    "가벼운 산책 20분 · 숫자 2, 7 · 네이비",
+    "좋아하는 음악 한 곡 · 숫자 4, 9 · 아이보리",
+    "물 한 컵 자주 마시기 · 숫자 1, 6 · 하늘색",
+    "안 쓰는 구독 하나 정리 · 숫자 5, 0 · 베이지"
+  ];
+  const HEADLINES = [
+    "오늘은 ‘벌이기’보다 ‘정리하기’가 잘 먹히는 날이에요.",
+    "작은 결심 하나가 하루의 방향을 바꾸는 날이에요.",
+    "서두르지 않으면 오히려 더 빨리 풀리는 날이에요.",
+    "반가운 소식은 예상보다 가까운 곳에서 옵니다.",
+    "내 페이스를 지키는 사람이 오늘의 승자예요."
+  ];
+
+  return {
+    dateLabel:`${now.getFullYear()}년 ${now.getMonth()+1}월 ${now.getDate()}일 (${"일월화수목금토"[now.getDay()]})`,
+    gz:gzSafe, gzKr:`${STEM_KR[stemIdx(dayStem)]}${BRANCH_KR[branchIdx(dayBranch)]}`,
+    el:elOfStem(dayStem), relation:r, scores,
+    headline:HEADLINES[seed % HEADLINES.length],
+    tip:LUCKY[seed % LUCKY.length],
+    slots:SLOTS
+  };
+}
+
+function renderToday(){
+  const box = $("#today-result");
+  const c = state.chart;
+  if (!c){
+    box.innerHTML = `<div class="card"><div class="empty"><span class="big">🌤️</span>
+      내 사주를 먼저 입력하면 오늘의 운세를 일진에 맞춰 볼 수 있어요.
+      <div style="margin-top:12px"><button class="btn primary small" data-go="saju">사주 입력하러 가기</button></div></div></div>`;
+    $$("[data-go]").forEach(b=>b.addEventListener("click", ()=>switchTab(b.dataset.go)));
+    return;
+  }
+  const t = todayInfo(c);
+
+  const scoreHtml = t.scores.map(s=>`<div class="score"><div class="k">${s.k}</div><div class="v">${s.v}</div></div>`).join("");
+
+  box.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span>오늘의 운세</span><span class="mini">${t.dateLabel}</span></div>
+      <p class="card-sub">오늘 일진은 <b class="gold-text">${t.gz}(${t.gzKr})</b>일 · ${STEM_KR[stemIdx(c.dayStem)]}${c.dayEl} 일간과의 관계는 <b>${t.relation.name}</b></p>
+      <div class="scores">${scoreHtml}</div>
+      <div style="font-family:'Batang','AppleMyungjo',serif;font-size:14.5px;font-weight:700;margin:4px 0 6px">${t.headline}</div>
+      <div class="prose">
+        <p><strong>${t.relation.title}</strong> — ${t.relation.body}</p>
+      </div>
+      <div class="tip-box" style="margin-top:10px"><b>오늘의 행운 팁</b><br>${t.tip}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">시간대별 조언</div>
+      <div class="prose">
+        ${t.slots.map(s=>`<p><strong>${s.name}</strong> — ${s.text}</p>`).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">이 흐름을 더 정확히 보려면 <span class="tag paid">유료</span></div>
+      <p class="card-sub">올해 세운과 대운까지 겹쳐 보면 “언제 움직여야 하는지”가 훨씬 선명해져요.</p>
+      <div class="buy-row">
+        <span class="price">🔒 ${PRODUCTS.deep.amount} π</span>
+        <button class="btn gold small" id="buy-deep-2">심층 리포트 열기</button>
+      </div>
+    </div>`;
+  $("#buy-deep-2")?.addEventListener("click", ()=>purchase("deep", ()=>{ renderSaju(); renderDeep(); switchTab("deep"); }));
+}
+
+/* ---------- 화면: 타로 ---------- */
+function renderTarot(){
+  const chips = $("#tarot-topics");
+  chips.innerHTML = TOPICS.map(t=>`<button class="chip ${t===state.topic?"active":""}" data-topic="${t}">${t}</button>`).join("");
+  $$("[data-topic]").forEach(b=>b.addEventListener("click", ()=>{
+    state.topic = b.dataset.topic; renderTarot();
+  }));
+
+  const deck = $("#tarot-deck");
+  $("#tarot-desc").innerHTML = "";
+
+  if (!state.tarotPicked){
+    state.tarotCards = [...TAROT].sort(()=>Math.random()-0.5).slice(0,3);
+    deck.innerHTML = state.tarotCards.map((c,i)=>`
+      <div class="tcard" data-idx="${i}" role="button" aria-label="카드 ${i+1}">
+        <div class="face">✦</div>
+      </div>`).join("");
+    $$(".tcard", deck).forEach(el=>el.addEventListener("click", ()=>{
+      if (state.tarotPicked) return;
+      state.tarotPicked = true;
+      const card = state.tarotCards[Number(el.dataset.idx)];
+      el.classList.add("revealed");
+      el.innerHTML = `<div class="inside"><span class="sym">${card.sym}</span><span class="nm">${card.name.split(" (")[0]}</span></div>`;
+      $("#tarot-desc").innerHTML = `
+        <div class="tip-box">
+          <b>[${esc(state.topic)}] ${esc(card.name)}</b><br>${esc(card.msg)}<br>
+          <span class="mini">${esc(TOPIC_LINE[state.topic])}</span>
+        </div>
+        <p class="mini" style="margin-top:8px">카드는 재미로 봐 주세요. 마음에 남는 문장 하나면 충분해요.</p>`;
+    }));
+  } else {
+    deck.innerHTML = state.tarotCards.map((c,i)=>`
+      <div class="tcard revealed"><div class="inside"><span class="sym">${c.sym}</span><span class="nm">${esc(c.name.split(" (")[0])}</span></div></div>`).join("");
+  }
+}
+
+/* ---------- 궁합 ---------- */
+const SAMHAP = [["신","자","진"],["해","묘","미"],["인","오","술"],["사","유","축"]];
+const YUKHAP = { "자":"축","축":"자","인":"해","해":"인","묘":"술","술":"묘","진":"유","유":"진","사":"신","신":"사","오":"미","미":"오" };
+const CHUNG  = { "자":"오","오":"자","축":"미","미":"축","인":"신","신":"인","묘":"유","유":"묘","진":"술","술":"진","사":"해","해":"사" };
+const WONJIN = { "자":"미","미":"자","축":"오","오":"축","인":"유","유":"인","묘":"신","신":"묘","진":"해","해":"진","사":"술","술":"사" };
+
+function branchRelation(a, b){
+  const ak = BRANCH_KR[branchIdx(a)], bk = BRANCH_KR[branchIdx(b)];
+  if (ak === bk) return { type:"같은 띠", score:2, text:"같은 띠라 고민의 결이 비슷해요. 서로의 빈틈도 잘 알아서 편하지만, 같이 답답해질 수 있어요." };
+  if (SAMHAP.some(g=>g.includes(ak) && g.includes(bk))) return { type:"삼합(三合)", score:16, text:`${ak}·${bk}는 삼합 인연이에요. 함께 있으면 에너지가 잘 맞고 추진력이 생깁니다.` };
+  if (YUKHAP[ak] === bk) return { type:"육합(六合)", score:14, text:`${ak}·${bk}는 육합 궁합이에요. 말하지 않아도 마음을 잘 읽고 편안해지는 인연입니다.` };
+  if (CHUNG[ak] === bk) return { type:"충(沖)", score:-14, text:`${ak}·${bk}는 충 관계예요. 부딪힐 일이 있지만, 서로 다르다는 걸 인정하면 오히려 자극이 됩니다.` };
+  if (WONJIN[ak] === bk) return { type:"원진(怨嗔)", score:-8, text:`${ak}·${bk}는 원진 관계예요. 사소한 서운함이 쌓이기 쉬우니 말을 아끼지 마세요.` };
+  return { type:"무난한 관계", score:4, text:`${ak}·${bk}는 특별히 얽히지도 부딪히지도 않는 무난한 관계예요. 노력한 만큼 가까워집니다.` };
+}
+
+function elementRelation(a, b){
+  if (a === b) return { type:"같은 오행", score:4, text:"같은 오행이라 취향과 속도가 비슷해요. 편하지만 서로 부족한 부분은 함께 비어 있을 수 있어요." };
+  if (SAENG[a] === b) return { type:"상생", score:9, text:`${josa(a,["이","가"])} ${josa(b,["을","를"])} 살려 주는 상생 관계예요. 한쪽이 자연스럽게 다른 쪽을 채워 줍니다.` };
+  if (SAENG[b] === a) return { type:"상생", score:8, text:`${josa(b,["이","가"])} ${josa(a,["을","를"])} 살려 주는 상생 관계예요. 상대가 나에게 힘을 보태 주는 구조입니다.` };
+  if (GEUK[a] === b) return { type:"상극", score:-6, text:`${josa(a,["이","가"])} ${josa(b,["을","를"])} 누르는 상극 관계예요. 주도권 다툼이 생기면 한 걸음 물러서는 지혜가 필요합니다.` };
+  return { type:"상극", score:-5, text:`${josa(b,["이","가"])} ${josa(a,["을","를"])} 누르는 상극 관계예요. 상대의 페이스에 끌려가지 않도록 내 중심을 지키세요.` };
+}
+
+function computeCompat(a, b){
+  const br = branchRelation(a.yearBranch, b.yearBranch);
+  const er = elementRelation(a.dayEl, b.dayEl);
+  let score = 72 + br.score + er.score;
+  // 일지 관계도 약하게 반영
+  const dayRel = branchRelation(a.dayBranch, b.dayBranch);
+  score += Math.round(dayRel.score * 0.45);
+  score = clamp(score, 40, 98);
+
+  const headline = score >= 88 ? "손발이 척척 맞는 최고의 조합"
+    : score >= 78 ? "노력하면 오래가는 좋은 인연"
+    : score >= 66 ? "다름을 이해하면 편안해지는 사이"
+    : "서로의 속도를 맞추는 연습이 필요한 사이";
+
+  const lines = [
+    `띠 관계: <b>${br.type}</b> — ${br.text}`,
+    `일간 기운: <b>${er.type}</b> — ${er.text}`,
+    `일지 관계: <b>${dayRel.type}</b> — ${dayRel.text}`
+  ];
+  return { score, headline, lines, br, er, dayRel };
+}
+
+function renderCompatResult(){
+  const box = $("#compat-result");
+  const p = state.partner;
+  if (!p){ box.innerHTML = ""; return; }
+  const me = state.chart;
+  if (!me){
+    box.innerHTML = `<div class="card"><div class="empty">먼저 <b>내 사주</b>를 입력해야 궁합을 볼 수 있어요.
+      <div style="margin-top:12px"><button class="btn primary small" data-go="saju">사주 입력하러 가기</button></div></div></div>`;
+    $$("[data-go]").forEach(b=>b.addEventListener("click", ()=>switchTab(b.dataset.go)));
+    return;
+  }
+
+  const r = computeCompat(me, p);
+  const unlocked = state.unlocked.has("compat");
+
+  box.innerHTML = `
+    <div class="card">
+      <div class="card-title">궁합 결과 <span class="mini gold-text">${r.score}점</span></div>
+      <p class="card-sub">${esc(me.zodiac)}띠 · ${STEM_KR[stemIdx(me.dayStem)]}${me.dayEl} 일간 ↔ ${esc(p.zodiac)}띠 · ${STEM_KR[stemIdx(p.dayStem)]}${p.dayEl} 일간</p>
+      <div style="text-align:center;font-family:'Batang','AppleMyungjo',serif;font-size:19px;font-weight:700;margin:6px 0 12px">${r.score}점 · ${r.headline}</div>
+      <div class="prose">${r.lines.map(l=>`<p style="font-size:13px">${l}</p>`).join("")}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">궁합 심층 리포트 <span class="tag paid">유료</span></div>
+      <p class="card-sub">감정 연결, 생활 리듬, 대화 방식, 장기 안정 4가지를 각각 점수로 풀어 드려요.</p>
+      ${unlocked ? `<div id="compat-deep">${compatDeepHtml(me, p)}</div>` : `
+        <div class="buy-row">
+          <span class="price">🔒 ${PRODUCTS.compat.amount} π</span>
+          <button class="btn gold small" id="buy-compat">궁합 심층 열기</button>
+        </div>`}
+    </div>`;
+
+  $("#buy-compat")?.addEventListener("click", ()=>purchase("compat", ()=>{ renderCompatResult(); }));
+}
+
+function compatDeepHtml(a, b){
+  const sub = [
+    { k:"감정 연결", base:78, adj:(a.dayEl===b.dayEl?4:SAENG[a.dayEl]===b.dayEl||SAENG[b.dayEl]===a.dayEl?8:-4),
+      text:"서로의 기분을 읽는 속도가 비슷한 편이에요. 힘들 때 말보다 곁에 있어 주는 것이 가장 큰 위로가 됩니다." },
+    { k:"생활 리듬", base:74, adj:(branchRelation(a.dayBranch,b.dayBranch).score),
+      text:"생활 패턴이 다르면 사소한 일로 서운해지기 쉬워요. ‘몇 시에 연락, 주말은 어떻게’ 정해 두면 갈등이 크게 줄어듭니다." },
+    { k:"대화 방식", base:76, adj:(a.groups.식상>=2?6:0) + (b.groups.관성>=2?-3:0),
+      text:"한쪽은 말로 풀고 싶어 하고 다른 쪽은 정리한 뒤 말하고 싶어 해요. 침묵을 무관심으로 오해하지 마세요." },
+    { k:"장기 안정", base:75, adj:(a.groups.재성+b.groups.재성>=3?7:2),
+      text:"돈과 생활 계획을 함께 숫자로 맞춰 보는 대화가 필요해요. 한 사람이 다 관리하기보다 역할을 나누면 오래갑니다." }
+  ].map(s=>({...s, v:clamp(s.base+s.adj, 52, 97)}));
+
+  const avg = Math.round(sub.reduce((n,s)=>n+s.v,0)/sub.length);
+  const advice = avg >= 82
+    ? "지금 관계는 서로에게 좋은 흐름이에요. 다만 편안함에 기대어 표현을 아끼면 서운함이 쌓일 수 있으니, 고마운 마음은 자주 말해 주세요."
+    : avg >= 72
+    ? "좋은 시너지가 있지만, 서로 다른 방식이 부딪히는 지점이 있어요. 갈등이 생기면 ‘누가 맞나’보다 ‘어떻게 맞출까’로 이야기해 보세요."
+    : "지금은 서로를 이해하는 데 시간이 필요한 조합이에요. 좋아하는 것과 힘들어하는 것을 하나씩 적어 보며 맞춰 가면 관계가 훨씬 편안해집니다.";
+
+  return `
+    <div class="scores" style="grid-template-columns:repeat(2,1fr)">
+      ${sub.map(s=>`<div class="score"><div class="k">${s.k}</div><div class="v">${s.v}</div></div>`).join("")}
+    </div>
+    <div class="prose" style="margin-top:10px">
+      ${sub.map(s=>`<p><strong>${s.k} ${s.v}점</strong> — ${s.text}</p>`).join("")}
+    </div>
+    <div class="tip-box" style="margin-top:8px"><b>이 관계를 위한 한 가지</b><br>${advice}</div>`;
+}
+
+/* ---------- 심층 리포트 ---------- */
+function deepReport(chart){
+  const st = STEM_PROFILE[chart.dayStem];
+  const zw = strongestWeakest(chart.counts);
+  const g = chart.groups;
+  const topGroup = Object.keys(g).sort((x,y)=>g[y]-g[x])[0];
+
+  const sections = [];
+  sections.push({
+    title:"1. 타고난 그릇",
+    paras:[
+      `일간은 <strong>${STEM_KR[stemIdx(chart.dayStem)]}${chart.dayEl}(${chart.dayStem})</strong>, ${st.img}입니다. ${st.strong}`,
+      DAY_BRANCH_PROFILE[chart.dayBranch],
+      `이 사주는 <strong>${chart.strong}</strong> 구조예요. ${chart.strong === "신강"
+        ? "내 힘이 강하니 내가 결정하고 밀고 나갈 때 성과가 나옵니다. 대신 다른 사람의 도움을 빌리는 연습이 오래가는 비결이에요."
+        : "혼자 밀어붙이기보다 좋은 동료·환경을 만날 때 훨씬 크게 풀립니다. 사람을 고르는 눈이 곧 실력이에요."}`
+    ]
+  });
+
+  sections.push({
+    title:"2. 강점과 보완점",
+    paras:[
+      `<strong>강점</strong> — ${st.strong}`,
+      `<strong>보완점</strong> — ${st.weak}`,
+      `오행 분포에서 가장 많은 것은 <b>${zw.max}</b>(${chart.counts[zw.max]}개), 가장 적은 것은 <b>${zw.min}</b>(${chart.counts[zw.min]}개)이에요. 넘치는 ${zw.max} 기운은 살리되, 부족한 ${zw.min} 기운을 일상에서 채워 주면 균형이 잡힙니다. ${EL_ADVICE[chart.counts[zw.min] <= 1 ? "부족" : "과다"][zw.min]}`
+    ]
+  });
+
+  sections.push({
+    title:"3. 일과 커리어",
+    paras:[
+      `가장 강한 십성 묶음은 <strong>${topGroup}</strong>이에요. ${SHISHEN_TEXT[topGroup]}`,
+      CAREER_TEXT[topGroup],
+      `관성 ${g.관성}개 · 식상 ${g.식상}개 · 재성 ${g.재성}개 · 인성 ${g.인성}개 · 비겁 ${g.비겁}개의 분포를 보면, ${g.관성 >= 2 ? "조직 안에서 인정받는 길이 잘 열려 있어요. 직함과 책임이 오히려 나를 단단하게 만듭니다." : g.식상 >= 2 ? "내 이름을 걸고 무언가를 만드는 일에서 성과가 큽니다. 부업이라도 창작·기획을 놓지 마세요." : g.재성 >= 2 ? "거래와 숫자를 다루는 일에서 감각이 살아납니다. 돈의 흐름을 직접 보는 자리에 서 보세요." : "배우고 정리한 것을 남에게 전하는 일에서 힘이 나옵니다."}`
+    ]
+  });
+
+  sections.push({
+    title:"4. 재물 흐름",
+    paras:[
+      `재성은 ${g.재성}개예요. ${g.재성 >= 3
+        ? "재물을 보는 눈이 밝고 여러 곳에서 돈이 들어오는 구조입니다. 다만 벌이는 만큼 새는 곳도 많으니 통장을 나눠 두는 것이 좋아요."
+        : g.재성 >= 1
+        ? "돈이 들어오는 길은 분명하지만 크게 벌기보다 차곡차곡 쌓는 방식이 잘 맞습니다. 자동이체 저축이 가장 효과적이에요."
+        : "재물은 ‘일해서 버는 것’보다 ‘실력이 값이 되는 것’에 가깝습니다. 급한 투자보다 내 이름의 가치를 키우는 데 쓰세요."}`,
+      `부족한 ${zw.min} 기운을 채우는 소비가 생각보다 큰 도움이 됩니다. ${EL_ADVICE["부족"][zw.min]}`
+    ]
+  });
+
+  const spouseStar = chart.gender === "f" ? "관성" : "재성";
+  const spouseN = g[spouseStar];
+  sections.push({
+    title:"5. 관계와 연애",
+    paras:[
+      `인연을 보는 별은 ${spouseStar}이고, 이 사주에는 ${spouseN}개 있습니다. ${spouseN >= 3
+        ? "인연이 많고 눈이 높은 편이에요. 기준을 조금 낮추면 훨씬 편안한 사람을 만납니다."
+        : spouseN >= 1
+        ? "한 사람과 깊게 가는 편이에요. 첫인상보다 오래 볼수록 좋아지는 사람이 잘 맞습니다."
+        : "인연이 늦게 오는 구조라 조급해할 필요가 없어요. 내 생활이 안정될수록 좋은 사람이 들어옵니다."}`,
+      `잘 맞는 상대는 ${SAENG[chart.dayEl]} 기운이거나 ${chart.dayEl} 기운을 잘 채워 주는 사람이에요. 대화할 때 “이 사람 옆에 있으면 숨이 편한가”를 기준으로 보세요.`
+    ]
+  });
+
+  sections.push({
+    title:"6. 건강과 생활",
+    paras:[
+      `가장 약한 ${zw.min} 기운이 다스리는 부위는 <strong>${HEALTH_PART[zw.min]}</strong>이에요. 큰 병보다 만성적인 피로·소화·수면 문제로 먼저 나타나기 쉬우니 정기 검진과 수면 시간을 챙기세요.`,
+      `생활 습관은 ‘${zw.min} 기운을 채우는 작은 루틴’으로 만드는 게 효과적입니다. ${EL_ADVICE["부족"][zw.min]}`
+    ]
+  });
+
+  // 대운
+  let daeunLines = [];
+  try {
+    const ec = Solar.fromYmd(chart.solarY, chart.solarM, chart.solarD).getLunar().getEightChar();
+    const yun = ec.getYun(chart.gender === "f" ? 0 : 1);
+    const list = yun.getDaYun(7);
+    daeunLines = list.filter(d=>d.getIndex() >= 1).slice(0,5).map(d=>{
+      const gz = d.getGanZhi();
+      const ge = elOfStem(gz[0]);
+      const rel = shishenName(chart.dayStem, gz[0]);
+      const grp = SHISHEN_GROUP[rel] || "비겁";
+      const LINE = {
+        비겁:"내 힘으로 밀고 나가는 시기. 독립·이사·새 시작이 잘 어울립니다.",
+        식상:"표현과 시도가 늘어나는 시기. 새 프로젝트나 배움에 좋습니다.",
+        재성:"돈과 성과가 직접 움직이는 시기. 저축과 투자의 균형이 중요합니다.",
+        관성:"책임과 자리가 커지는 시기. 승진·계약·결혼 같은 일이 잘 붙습니다.",
+        인성:"배움과 회복의 시기. 공부·자격·휴식이 다음 도약을 만듭니다."
+      };
+      return `<b>${d.getStartAge()}~${d.getEndAge()}세 (${d.getStartYear()}~${d.getEndYear()}) · ${gz} ${ge} 대운</b> — ${LINE[grp]}`;
+    });
+  } catch(e){ daeunLines = []; }
+
+  sections.push({
+    title:"7. 대운 흐름 (10년 단위)",
+    paras: daeunLines.length ? daeunLines : ["대운 계산을 표시하지 못했어요. 생년월일을 다시 확인해 주세요."]
+  });
+
+  const thisYear = new Date().getFullYear();
+  const yIdx = ((thisYear - 4) % 60 + 60) % 60;
+  const yGz = STEMS[yIdx % 10] + BRANCHES[yIdx % 12];
+  const yRel = shishenName(chart.dayStem, yGz[0]);
+  const yGrp = SHISHEN_GROUP[yRel] || "비겁";
+  sections.push({
+    title:`8. ${thisYear}년 흐름`,
+    paras:[
+      `${thisYear}년은 <strong>${yGz}년</strong>이에요. 일간과의 관계는 <strong>${yRel}(${yGrp})</strong>입니다.`,
+      {
+        비겁:`내 주도권이 강해지는 해예요. 새 일을 시작하기 좋지만, 사람과의 경쟁에서 감정 소모가 생길 수 있습니다. 협업의 규칙을 먼저 정해 두세요.`,
+        식상:`표현과 결과물이 밖으로 나가는 해예요. 공부·콘텐츠·부업처럼 ‘보여지는 일’에 힘을 쓰면 성과가 남습니다.`,
+        재성:`돈이 실제로 오가는 해예요. 수입이 늘어도 지출도 함께 늘기 쉬우니, 연초에 저축 목표를 숫자로 정해 두세요.`,
+        관성:`책임과 자리가 커지는 해예요. 승진·계약·시험·결혼 같은 일이 잘 붙습니다. 몸이 상하지 않게 일정에 여백을 두세요.`,
+        인성:`배우고 정비하는 해예요. 큰 지출보다 실력과 자격에 투자하면 다음 해에 크게 돌아옵니다.`
+      }[yGrp]
+    ]
+  });
+
+  sections.push({
+    title:"9. 올해의 실천 3가지",
+    paras:[
+      `① ${zw.min} 기운을 채우는 루틴 하나를 매일 하기 — ${EL_ADVICE["부족"][zw.min]}`,
+      `② ${chart.groups.관성 >= 2 ? "맡은 일의 마감을 스스로 정하고 지키기. 책임이 곧 신뢰가 됩니다." : chart.groups.재성 >= 2 ? "수입과 지출을 한 장에 적어 보기. 숫자가 보이면 새는 돈이 막힙니다." : "미뤄 둔 배움 하나를 끝까지 마치기. 자격과 실력이 곧 재물이 됩니다."}`,
+      `③ 사람에게 먼저 연락하기 — 이 사주는 혼자 잘해도 함께할 때 두 배가 되는 구조예요.`
+    ]
+  });
+
+  return sections;
+}
+
+function renderDeep(){
+  const box = $("#deep-result");
+  const c = state.chart;
+  if (!c){
+    box.innerHTML = `<div class="card"><div class="empty"><span class="big">📜</span>
+      내 사주를 먼저 입력하면 심층 리포트를 볼 수 있어요.
+      <div style="margin-top:12px"><button class="btn primary small" data-go="saju">사주 입력하러 가기</button></div></div></div>`;
+    $$("[data-go]").forEach(b=>b.addEventListener("click", ()=>switchTab(b.dataset.go)));
+    return;
+  }
+
+  if (!state.unlocked.has("deep")){
+    box.innerHTML = `
+      <div class="lockcard">
+        <div class="card-title" style="margin-bottom:6px">심층 사주 리포트 <span class="tag paid">유료</span></div>
+        <p class="card-sub">기본 사주에서 한 걸음 더 들어간 리포트예요.</p>
+        <div class="prose" style="font-size:13px">
+          <p>· 십성으로 보는 성격의 강점과 보완점</p>
+          <p>· 일·커리어 / 재물 / 관계·연애 / 건강 4가지 흐름</p>
+          <p>· 대운(10년 단위) 5개와 ${new Date().getFullYear()}년 세운</p>
+          <p>· 올해 바로 해볼 수 있는 실천 3가지</p>
+        </div>
+        <div class="buy-row">
+          <span class="price">${PRODUCTS.deep.amount} π · 테스트 파이</span>
+          <button class="btn gold small" id="buy-deep-3">리포트 열기</button>
+        </div>
+        <p class="mini" style="margin:8px 0 0">Pi Browser에서 Pi 로그인 후 결제할 수 있어요. 결제는 한 번만 하면 이 기기에 계속 열립니다.</p>
+      </div>`;
+    $("#buy-deep-3")?.addEventListener("click", ()=>purchase("deep", ()=>{ renderSaju(); renderDeep(); }));
+    return;
+  }
+
+  const sections = deepReport(c);
+  const receipt = state.receipts.deep;
+  box.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span>심층 사주 리포트</span><span class="mini gold-text">${STEM_KR[stemIdx(c.dayStem)]}${c.dayEl} 일간 · ${c.zodiac}띠</span></div>
+      <p class="card-sub">${c.input.isLunar ? "음력 " : ""}${c.input.y}.${pad(c.input.m)}.${pad(c.input.d)} · ${c.knownTime ? "시주 포함 8글자" : "시주 없이 6글자"} 기준</p>
+      ${receipt ? `<p class="mini">결제 확인: ${esc(receipt.txid ? receipt.txid.slice(0,16)+"…" : receipt.paymentId || "완료")}</p>` : ""}
+    </div>
+    ${sections.map(s=>`
+      <div class="card">
+        <div class="card-title">${s.title}</div>
+        <div class="prose">${s.paras.map(p=>`<p>${p}</p>`).join("")}</div>
+      </div>`).join("")}
+    <div class="card">
+      <div class="tip-box">이 리포트는 사주를 재미있게 활용하도록 만든 참고 자료예요. 큰 결정은 현실의 정보와 함께 판단해 주세요.</div>
+    </div>`;
+}
+
+/* ---------- Pi 로그인 & 결제 ---------- */
+const payStepsDefault = [
+  { id:"login", label:"Pi 로그인 확인" },
+  { id:"create", label:"결제창 열기" },
+  { id:"approve", label:"서버 승인" },
+  { id:"chain", label:"블록체인 기록" },
+  { id:"complete", label:"서버 완료 처리" }
+];
+let payState = { steps:[], current:null, done:false };
+
+function renderPaySteps(){
+  const ul = $("#pay-steps");
+  ul.innerHTML = payState.steps.map(s=>{
+    const cls = s.state === "done" ? "done" : s.state === "now" ? "now" : s.state === "err" ? "err" : "";
+    const mark = s.state === "done" ? "✓" : s.state === "err" ? "!" : "";
+    return `<li class="${cls}"><span class="dot">${mark}</span><span>${s.label}</span></li>`;
+  }).join("");
+}
+function setStep(id, st){
+  const s = payState.steps.find(x=>x.id===id);
+  if (s) s.state = st;
+  renderPaySteps();
+}
+function openPayModal(){
+  payState.steps = payStepsDefault.map(s=>({...s, state:"pending"}));
+  $("#pay-title").textContent = "결제 진행 중";
+  $("#pay-sub").textContent = "Pi 결제창이 열립니다. 화면 안내를 따라 주세요.";
+  $("#pay-msg").textContent = "";
+  $("#pay-close").textContent = "닫기";
+  $("#pay-overlay").classList.add("on");
+  renderPaySteps();
+}
+function closePayModal(){ $("#pay-overlay").classList.remove("on"); }
+
+async function postJSON(url, body, headers={}){
+  const res = await fetch(url, {
+    method:"POST",
+    headers:{ "Content-Type":"application/json", ...headers },
+    body: JSON.stringify(body || {})
+  });
+  let data = {};
+  try { data = await res.json(); } catch(e) { data = { message:"서버 응답을 읽지 못했습니다." }; }
+  return { status:res.status, ok:res.ok, data };
+}
+
+function markUnlocked(key, receipt){
+  state.unlocked.add(key);
+  state.receipts[key] = receipt || {};
+  try { store.set("saju_unlocked", JSON.stringify([...state.unlocked])); } catch(e){}
+  try { store.set("saju_receipts", JSON.stringify(state.receipts)); } catch(e){}
+}
+
+async function purchase(productKey, onDone){
+  const product = PRODUCTS[productKey];
+  if (!product) return;
+
+  if (state.piContext === "preview" || !state.piReady || !window.Pi){
+    toast("Pi 브라우저에서 열어야 결제할 수 있어요. 지금은 미리보기 모드예요.", 3000);
+    showBanner();
+    return;
+  }
+  if (!state.user){
+    toast("먼저 Pi 로그인을 해 주세요.");
+    await login();
+    if (!state.user) return;
+  }
+
+  openPayModal();
+  setStep("login","done");
+  setStep("create","now");
+  $("#pay-sub").textContent = `${product.name} · ${product.amount} π`;
+  $("#pay-msg").textContent = "";
+
+  const metadata = { product: product.key, app:"saju-han-spoon", v:1 };
+
+  try {
+    await Pi.createPayment(
+      { amount: product.amount, memo: `사주 한 스푼 · ${product.name}`, metadata },
+      {
+        onReadyForServerApproval: async (paymentId) => {
+          setStep("create","done");
+          setStep("approve","now");
+          $("#pay-msg").textContent = "서버에서 결제를 승인하는 중…";
+          try {
+            const r = await postJSON("/api/payments/approve", { paymentId });
+            if (r.ok && r.data.ok){ setStep("approve","done"); setStep("chain","now"); $("#pay-msg").textContent = "Pi 지갑에서 결제를 확인해 주세요."; }
+            else {
+              setStep("approve","err");
+              $("#pay-msg").textContent = r.data.message || "승인에 실패했습니다.";
+              $("#pay-title").textContent = "결제를 진행할 수 없어요";
+              $("#pay-close").textContent = "닫기";
+            }
+          } catch(err){
+            setStep("approve","err");
+            $("#pay-msg").textContent = "서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+          }
+        },
+        onReadyForServerCompletion: async (paymentId, txid) => {
+          setStep("chain","done");
+          setStep("complete","now");
+          $("#pay-msg").textContent = "결제를 마무리하는 중…";
+          try {
+            const r = await postJSON("/api/payments/complete", { paymentId, txid });
+            if (r.ok && r.data.ok){
+              setStep("complete","done");
+              markUnlocked(product.key, { paymentId, txid, at:Date.now() });
+              $("#pay-title").textContent = "결제 완료 🎉";
+              $("#pay-sub").textContent = `${product.name}이(가) 열렸어요.`;
+              $("#pay-msg").textContent = `txid: ${String(txid).slice(0,20)}…`;
+              $("#pay-close").textContent = "리포트 보기";
+              toast("결제가 완료됐어요. 리포트를 열었습니다.", 2600);
+              onDone && onDone();
+              setTimeout(()=>{ closePayModal(); $("#pay-close").textContent = "닫기"; }, 1400);
+            } else {
+              setStep("complete","err");
+              $("#pay-msg").textContent = r.data.message || "완료 처리에 실패했습니다. 고객센터에 결제 ID를 알려 주세요.";
+            }
+          } catch(err){
+            setStep("complete","err");
+            $("#pay-msg").textContent = "서버에 연결하지 못했습니다.";
+          }
+        },
+        onCancel: (paymentId) => {
+          $("#pay-title").textContent = "결제를 취소했어요";
+          $("#pay-sub").textContent = "언제든 다시 시도할 수 있어요.";
+          $("#pay-msg").textContent = paymentId ? `paymentId: ${paymentId}` : "";
+          const c = payState.steps.find(s=>s.state==="now"); if (c) c.state = "pending"; renderPaySteps();
+        },
+        onError: (error, payment) => {
+          console.error("Pi payment error", error, payment);
+          $("#pay-title").textContent = "결제 중 문제가 생겼어요";
+          $("#pay-sub").textContent = "잠시 후 다시 시도해 주세요.";
+          $("#pay-msg").textContent = (error && error.message) ? String(error.message).slice(0,180) : "";
+          payState.steps.forEach(s=>{ if (s.state === "now") s.state = "err"; });
+          renderPaySteps();
+        }
+      }
+    );
+  } catch(err){
+    console.error(err);
+    $("#pay-title").textContent = "결제를 시작하지 못했어요";
+    $("#pay-msg").textContent = String(err && err.message || err).slice(0,180);
+    payState.steps.forEach(s=>{ if (s.state === "now") s.state = "err"; });
+    renderPaySteps();
+  }
+}
+
+async function onIncompletePaymentFound(payment){
+  try {
+    const pid = payment.identifier;
+    const txid = payment.transaction && payment.transaction.txid;
+    if (!pid || !txid) return;
+    const r = await postJSON("/api/payments/complete", { paymentId: pid, txid });
+    if (r.ok && r.data.ok){
+      const product = (payment.metadata || {}).product;
+      if (product && PRODUCTS[product]){
+        markUnlocked(product, { paymentId:pid, txid, at:Date.now() });
+        toast("이전에 완료하지 못한 결제를 마무리했어요.", 2800);
+        renderAll();
+      }
+    }
+  } catch(e){ console.warn("incomplete payment handling failed", e); }
+}
+
+async function login(){
+  if (state.piContext === "preview" || !window.Pi || !state.piReady){
+    showBanner();
+    toast("Pi 로그인은 Pi Browser(또는 샌드박스)에서만 됩니다. 지금은 미리보기 모드예요.", 3000);
+    return;
+  }
+  try {
+    const auth = await Pi.authenticate(["username","payments"], onIncompletePaymentFound);
+    state.user = auth.user || null;
+    state.accessToken = auth.accessToken;
+    updateLoginButton();
+    if (state.user) toast(`안녕하세요 @${state.user.username} 님!`, 2200);
+    // 서버에서도 사용자를 확인(권장) — 실패해도 화면은 계속 동작
+    if (state.accessToken){
+      fetch("/api/me", { headers:{ Authorization:`Bearer ${state.accessToken}` } })
+        .then(r=>r.json()).then(d=>{ if (d && d.ok) state.verifiedUid = d.uid; })
+        .catch(()=>{});
+    }
+  } catch(err){
+    console.warn("authenticate failed", err);
+    if (String(err && err.message || err).toLowerCase().includes("cancel")) toast("로그인을 취소했어요.");
+    else toast("로그인하지 못했어요. Pi Browser에서 다시 시도해 주세요.", 2600);
+  }
+}
+
+function updateLoginButton(){
+  const btn = $("#login-btn");
+  if (state.user){
+    btn.textContent = `@${state.user.username}`;
+    btn.classList.add("gold");
+  } else if (state.piContext === "preview"){
+    btn.textContent = "미리보기 모드";
+  } else {
+    btn.textContent = "Pi 로그인";
+  }
+}
+
+/* ---------- 모드 안내 배너 ---------- */
+function showBanner(){
+  const b = $("#mode-banner");
+  b.classList.remove("hidden");
+  b.classList.toggle("green", state.piContext !== "preview");
+
+  if (state.piContext === "preview"){
+    b.innerHTML = `<b>미리보기 모드</b> — 지금은 일반 브라우저예요. 무료 기능(사주·운세·타로·궁합)은 모두 볼 수 있고,
+      <b>Pi 로그인과 결제</b>는 Pi Browser(또는 Pi 샌드박스)에서 이 주소를 열면 동작합니다.`;
+  } else if (PI_SANDBOX){
+    b.innerHTML = `<b>테스트넷(Staging) 모드</b> — 결제는 실제 돈이 아닌 <b>테스트 파이(Test-Pi)</b>로 이뤄집니다.`;
+  } else {
+    b.innerHTML = `<b>Pi Browser 연결됨</b> — Pi 로그인과 결제를 사용할 수 있어요.`;
+  }
+}
+
+/* ---------- 탭 ---------- */
+function switchTab(name){
+  $$(".tab-btn").forEach(b=>b.classList.toggle("active", b.dataset.tab === name));
+  $$(".panel").forEach(p=>p.classList.toggle("active", p.id === `tab-${name}`));
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+$$(".tab-btn").forEach(b=>b.addEventListener("click", ()=>switchTab(b.dataset.tab)));
+
+/* ---------- 입력 폼 ---------- */
+function bindCalSeg(){
+  $$("#cal-seg button").forEach(b=>b.addEventListener("click", ()=>{
+    $$("#cal-seg button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    state.cal = b.dataset.cal;
+    $("#leap-wrap").classList.toggle("hidden", state.cal !== "lunar");
+  }));
+  $$("#cal-seg2 button").forEach(b=>b.addEventListener("click", ()=>{
+    $$("#cal-seg2 button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    state.cal2 = b.dataset.cal2;
+  }));
+}
+
+function readMyInput(){
+  const y = Number($("#b-year").value), m = Number($("#b-month").value), d = Number($("#b-day").value);
+  if (!y || !m || !d) return { error:"생년월일을 모두 입력해 주세요." };
+  const unknownTime = $("#no-time").checked;
+  const hour = Number($("#b-hour").value || 0);
+  const minute = Number($("#b-min").value || 0);
+  if (!unknownTime){
+    if ($("#b-hour").value === "") return { error:"태어난 시를 입력하거나 ‘시간을 몰라요’를 체크해 주세요." };
+    if (hour < 0 || hour > 23) return { error:"시는 0~23 사이로 입력해 주세요." };
+    if (minute < 0 || minute > 59) return { error:"분은 0~59 사이로 입력해 주세요." };
+  }
+  return { y, m, d, hour, minute, unknownTime, isLunar: state.cal === "lunar", isLeap: $("#is-leap").checked, gender: $("#b-gender").value };
+}
+
+function calcMyChart(){
+  const input = readMyInput();
+  if (input.error){ toast(input.error); return; }
+  if (!input.isLunar){
+    const dt = new Date(input.y, input.m - 1, input.d);
+    if (dt.getFullYear() !== input.y || dt.getMonth() !== input.m - 1 || dt.getDate() !== input.d){
+      toast("양력 날짜가 올바르지 않아요. 월·일을 확인해 주세요.", 3000);
+      return;
+    }
+  }
+  try {
+    state.chart = buildChart(input);
+  } catch(e){
+    console.warn(e);
+    const msg = String((e && e.message) || e);
+    if (/leap|lunar/i.test(msg)){
+      toast("그 해에는 윤달·음력 날짜가 없어요. 음력·윤달 표시를 확인해 주세요.", 3400);
+    } else {
+      toast("날짜를 계산하지 못했어요. 생년월일을 확인해 주세요.", 3000);
+    }
+    return;
+  }
+  try { store.set("saju_birth", JSON.stringify(input)); } catch(e){}
+  renderSaju(); renderToday(); renderDeep();
+  toast("사주를 봤어요! 아래로 내려 확인해 보세요.", 2000);
+  const el = $("#saju-result");
+  if (el) el.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+$("#calc-saju").addEventListener("click", calcMyChart);
+
+$("#no-time").addEventListener("change", e=>{
+  const dis = e.target.checked;
+  $("#b-hour").disabled = dis; $("#b-min").disabled = dis;
+  $("#b-hour").style.opacity = dis ? .5 : 1; $("#b-min").style.opacity = dis ? .5 : 1;
+});
+
+$("#c-no-time").addEventListener("change", e=>{
+  $("#c-time-row").classList.toggle("hidden", e.target.checked);
+});
+
+/* 궁합 계산 */
+$("#calc-compat").addEventListener("click", ()=>{
+  if (!state.chart){ toast("먼저 ‘내 사주’를 입력해 주세요."); switchTab("saju"); return; }
+  const y = Number($("#c-year").value), m = Number($("#c-month").value), d = Number($("#c-day").value);
+  if (!y || !m || !d){ toast("상대방 생년월일을 모두 입력해 주세요."); return; }
+  const unknownTime = $("#c-no-time").checked;
+  try {
+    state.partner = buildChart({
+      y, m, d,
+      hour:Number($("#c-hour").value || 0), minute:Number($("#c-min").value || 0),
+      unknownTime, isLunar: state.cal2 === "lunar", isLeap:false, gender:"f"
+    });
+  } catch(e){
+    console.warn(e);
+    toast("상대방 날짜를 계산하지 못했어요. 음력 표시를 확인해 주세요.", 3000);
+    return;
+  }
+  renderCompatResult();
+  $("#compat-result").scrollIntoView({ behavior:"smooth", block:"start" });
+});
+
+/* 타로 다시 뽑기 */
+$("#reset-tarot").addEventListener("click", ()=>{
+  state.tarotPicked = false; renderTarot();
+});
+
+/* 결제 모달 닫기 */
+$("#pay-close").addEventListener("click", closePayModal);
+$("#pay-overlay").addEventListener("click", e=>{ if (e.target.id === "pay-overlay") closePayModal(); });
+
+/* 로그인 */
+$("#login-btn").addEventListener("click", login);
+
+/* ---------- 시작 ---------- */
+function restoreLocal(){
+  try {
+    const u = store.get("saju_unlocked");
+    if (u) JSON.parse(u).forEach(k=>state.unlocked.add(k));
+    const r = store.get("saju_receipts");
+    if (r) state.receipts = JSON.parse(r);
+    const b = store.get("saju_birth");
+    if (b){
+      const v = JSON.parse(b);
+      $("#b-year").value = v.y; $("#b-month").value = v.m; $("#b-day").value = v.d;
+      if (v.unknownTime){ $("#no-time").checked = true; $("#b-hour").disabled = true; $("#b-min").disabled = true; }
+      else { $("#b-hour").value = v.hour; $("#b-min").value = v.minute; }
+      $("#b-gender").value = v.gender || "f";
+      if (v.isLunar){
+        state.cal = "lunar";
+        $$("#cal-seg button").forEach(x=>x.classList.toggle("on", x.dataset.cal === "lunar"));
+        $("#leap-wrap").classList.remove("hidden");
+        $("#is-leap").checked = !!v.isLeap;
+      }
+      try { state.chart = buildChart(v); } catch(e){ console.warn(e); }
+    }
+  } catch(e){ console.warn("restore failed", e); }
+}
+
+function renderAll(){
+  renderSaju(); renderToday(); renderDeep();
+  if (state.partner) renderCompatResult();
+  updateLoginButton();
+}
+
+async function checkServer(){
+  try {
+    const r = await fetch("/api/health");
+    const d = await r.json();
+    $("#server-status").textContent = d.api_key_configured
+      ? "서버 상태: 정상 · API 키 설정됨"
+      : "서버 상태: 정상 · ⚠️ 서버에 PI_API_KEY 가 아직 없습니다 (.env 확인)";
+  } catch(e){
+    $("#server-status").textContent = "서버 상태: 확인할 수 없음 (오프라인 미리보기)";
+  }
+}
+
+async function initPi(){
+  if (!window.Pi){ state.piContext = "preview"; showBanner(); updateLoginButton(); return; }
+  try {
+    await Pi.init({ version:"2.0", sandbox: PI_SANDBOX });
+    state.piReady = true;
+    state.piContext = IN_PI_BROWSER ? "browser" : (IN_IFRAME ? "sandbox" : "preview");
+  } catch(e){
+    console.warn("Pi.init failed", e);
+    state.piReady = false;
+    state.piContext = "preview";
+  }
+  showBanner();
+  updateLoginButton();
+}
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  bindCalSeg();
+  restoreLocal();
+  renderTarot();
+  renderAll();
+  checkServer();
+  initPi();
+});
+
+// SDK 스크립트가 늦게 로드되는 경우를 대비해 한 번 더 확인
+window.addEventListener("load", ()=>{ if (!state.piReady) initPi(); });
+</script>
+</body>
+</html>
