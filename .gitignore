@@ -10,5 +10,9 @@ venv/
 # 파이 검증 키
 validation-key.txt
 
+# 결제 이용 권한 기록(서버가 만드는 파일, 개인정보 포함)
+entitlements.json
+entitlements.json.tmp
+
 # OS
 .DS_Store

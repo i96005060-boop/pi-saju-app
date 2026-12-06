@@ -28,8 +28,12 @@ API 키는 절대 브라우저(화면) 코드에 넣으면 안 되고, 이 서�
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import threading
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 
 import requests
 from flask import Flask, jsonify, request, send_from_directory
@@ -62,10 +66,20 @@ PORT = int(os.environ.get("PORT", "5000"))
 
 # 유료 상품 목록 -------------------------------------------------------------
 # 금액은 파이(Pi) 단위입니다. 테스트넷(Staging)에서는 '테스트 파이'로 결제됩니다.
+# 이 카탈로그가 결제 검증의 유일한 기준입니다. 화면(브라우저)이 보낸 금액이나
+# 상품 정보는 믿지 않고, Pi API 에서 다시 조회한 결제 내용과 이 표를 비교합니다.
 PRODUCTS = {
     "deep": {"name": "심층 사주 리포트", "amount": 0.1},
     "compat": {"name": "궁합 심층 리포트", "amount": 0.1},
 }
+
+# 이용 권한(entitlement) 기록 -------------------------------------------------
+# 같은 payment_id 로 완료 요청이 여러 번 와도 권한은 딱 한 번만 부여합니다.
+# (프로세스가 재시작되어도 유지되도록 작은 JSON 파일에 남깁니다.)
+ENTITLEMENTS_PATH = os.environ.get(
+    "ENTITLEMENTS_PATH", os.path.join(BASE_DIR, "entitlements.json")
+)
+_entitlement_lock = threading.Lock()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -120,8 +134,132 @@ def pi_request(method: str, path: str, key: str, payload: dict | None = None):
     return resp.status_code, data
 
 
+def payment_status(payment: dict) -> dict:
+    """결제 객체의 status 묶음을 안전하게 꺼냅니다."""
+    status = payment.get("status")
+    return status if isinstance(status, dict) else {}
+
+
+def is_cancelled(payment: dict) -> bool:
+    st = payment_status(payment)
+    return bool(
+        st.get("cancelled") or st.get("user_cancelled") or st.get("developer_cancelled")
+    )
+
+
+def validate_payment(payment: dict, payment_id: str):
+    """Pi 에서 조회한 결제가 서버 카탈로그와 정확히 일치하는지 검증합니다.
+
+    확인 항목
+      - direction 이 user_to_app (사용자 → 앱) 인지
+      - metadata.product 가 서버 카탈로그의 상품인지
+      - amount 가 그 상품의 서버 가격과 같은지
+
+    반환: (product_key, product_dict, error_response or None)
+    error_response 가 None 이 아니면 그대로 화면에 돌려주면 됩니다.
+    """
+    direction = str(payment.get("direction", "")).strip()
+    if direction != "user_to_app":
+        log.warning(
+            "결제 방향 불일치 payment=%s direction=%r", payment_id, direction
+        )
+        return None, None, (
+            jsonify(
+                ok=False,
+                code="bad_direction",
+                message="사용자→앱 결제가 아닙니다.",
+            ),
+            400,
+        )
+
+    meta = payment.get("metadata")
+    if not isinstance(meta, dict):
+        meta = {}
+    product_key = str(meta.get("product", "")).strip()
+    product = PRODUCTS.get(product_key)
+    if product is None:
+        log.warning("알 수 없는 상품 payment=%s product=%r", payment_id, product_key)
+        return None, None, (
+            jsonify(
+                ok=False,
+                code="unknown_product",
+                message="알 수 없는 상품입니다. 앱을 새로고침한 뒤 다시 시도해 주세요.",
+            ),
+            400,
+        )
+
+    try:
+        paid = Decimal(str(payment.get("amount")))
+    except (InvalidOperation, TypeError, ValueError):
+        paid = Decimal("-1")
+    if paid != Decimal(str(product["amount"])):
+        log.warning(
+            "금액 불일치 payment=%s amount=%s expected=%s",
+            payment_id,
+            payment.get("amount"),
+            product["amount"],
+        )
+        return None, None, (
+            jsonify(
+                ok=False,
+                code="amount_mismatch",
+                message="결제 금액이 상품 가격과 다릅니다.",
+            ),
+            400,
+        )
+
+    return product_key, product, None
+
+
+def _load_entitlements() -> dict:
+    try:
+        with open(ENTITLEMENTS_PATH, "r", encoding="utf-8") as fp:
+            data = json.load(fp)
+            return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        log.warning("entitlement 기록을 읽지 못했습니다: %s", exc)
+        return {}
+
+
+def grant_entitlement(payment_id: str, product_key: str, uid: str):
+    """결제 1건당 이용 권한을 딱 한 번만 부여합니다.
+
+    같은 payment_id 로 다시 호출되면 기존 기록을 그대로 돌려주고
+    newly_granted=False 를 반환합니다. (중복 완료 요청에도 권한은 1회)
+    """
+    with _entitlement_lock:
+        store = _load_entitlements()
+        existing = store.get(payment_id)
+        if isinstance(existing, dict):
+            return existing, False
+
+        record = {
+            "paymentId": payment_id,
+            "product": product_key,
+            "uid": uid,
+            "grantedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        store[payment_id] = record
+        try:
+            folder = os.path.dirname(ENTITLEMENTS_PATH)
+            if folder:
+                os.makedirs(folder, exist_ok=True)
+            tmp_path = f"{ENTITLEMENTS_PATH}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as fp:
+                json.dump(store, fp, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, ENTITLEMENTS_PATH)
+        except OSError as exc:
+            # 기록 저장에 실패해도 결제 응답 자체는 막지 않습니다.
+            log.warning("entitlement 기록 저장 실패: %s", exc)
+        return record, True
+
+
 def payment_error(status: int, data: dict | None = None):
     """Pi API 오류를 화면에 보여 줄 한국어 메시지로 바꿔 줍니다."""
+    if not isinstance(data, dict):
+        data = {"raw": str(data)[:300]}
     data = data or {}
     if status == 401:
         msg = "API 키가 올바르지 않습니다. 개발자 콘솔에서 키를 다시 확인해 주세요."
@@ -143,6 +281,19 @@ def payment_error(status: int, data: dict | None = None):
             detail=data,
         ),
         status if status >= 400 else 502,
+    )
+
+
+def bad_payment_body(status: int, data) -> tuple:
+    """Pi 가 200 을 줬는데 본문이 결제 객체가 아닐 때의 방어 응답."""
+    log.warning("Pi 결제 응답 형식 오류 status=%s body=%s", status, str(data)[:200])
+    return (
+        jsonify(
+            ok=False,
+            code="pi_api_error",
+            message="결제 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        ),
+        502,
     )
 
 
@@ -201,6 +352,7 @@ def health():
         ok=True,
         service="saju-han-spoon",
         api_key_configured=configured,
+        payment_api_version="catalog+pi-lookup+idempotent-v1",
         message=(
             "서버는 정상이고 API 키도 설정되어 있습니다."
             if configured
@@ -294,53 +446,71 @@ def approve_payment():
     if not payment_id:
         return jsonify(ok=False, code="bad_request", message="paymentId 가 필요합니다."), 400
 
-    # (1) 결제 내용을 먼저 조회해서 '금액 위조'가 없는지 확인합니다.
+    # (1) 결제 내용을 먼저 조회해서 금액·상품·방향 위조가 없는지 확인합니다.
+    #     화면이 보낸 금액은 아예 믿지 않고 Pi 서버가 가진 결제 정보만 씁니다.
     status, payment = pi_request("GET", f"/payments/{payment_id}", key)
     if status != 200:
         return payment_error(status, payment)
+    if not isinstance(payment, dict):
+        return bad_payment_body(status, payment)
 
-    if str(payment.get("direction", "")).lower() not in ("", "user_to_app"):
-        return jsonify(
-            ok=False, code="bad_direction", message="사용자→앱 결제가 아닙니다."
-        ), 400
-
-    meta = payment.get("metadata") or {}
-    product_key = str(meta.get("product", ""))
-    product = PRODUCTS.get(product_key)
-    if product is None:
-        return jsonify(
-            ok=False,
-            code="unknown_product",
-            message="알 수 없는 상품입니다. 앱을 새로고침한 뒤 다시 시도해 주세요.",
-        ), 400
-
-    try:
-        paid = float(payment.get("amount", 0))
-    except (TypeError, ValueError):
-        paid = -1.0
-
-    if abs(paid - float(product["amount"])) > 1e-9:
-        log.warning("금액 불일치 payment=%s amount=%s expected=%s", payment_id, paid, product["amount"])
-        return jsonify(
-            ok=False,
-            code="amount_mismatch",
-            message="결제 금액이 상품 가격과 다릅니다.",
-        ), 400
-
-    pstatus = payment.get("status") or {}
-    if pstatus.get("cancelled") or pstatus.get("user_cancelled"):
+    if is_cancelled(payment):
         return jsonify(ok=False, code="cancelled", message="취소된 결제입니다."), 409
 
-    if pstatus.get("developer_approved"):
-        # 네트워크 문제로 승인 요청이 두 번 온 경우: 이미 승인됨 → 성공으로 응답
-        return jsonify(ok=True, already_approved=True, payment=payment)
+    product_key, _product, error = validate_payment(payment, payment_id)
+    if error is not None:
+        return error
 
-    # (2) 승인 요청
+    # (2) 이미 승인/완료된 결제면 중복 승인을 다시 요청하지 않고 성공으로 응답합니다.
+    st = payment_status(payment)
+    if st.get("developer_completed"):
+        log.info("이미 완료된 결제의 승인 요청 payment=%s", payment_id)
+        return jsonify(
+            ok=True,
+            already_approved=True,
+            already_completed=True,
+            paymentId=payment_id,
+            product=product_key,
+            payment=payment,
+        )
+    if st.get("developer_approved"):
+        log.info("이미 승인된 결제의 승인 요청 payment=%s", payment_id)
+        return jsonify(
+            ok=True,
+            already_approved=True,
+            paymentId=payment_id,
+            product=product_key,
+            payment=payment,
+        )
+
+    # (3) 승인 요청
     status, data = pi_request("POST", f"/payments/{payment_id}/approve", key)
+    if status == 409:
+        # 두 요청이 동시에 들어와 뒤엣것이 409 를 받은 경우: 실제 상태를 다시 확인해
+        # 이미 승인되어 있으면 같은 결제를 두 번 승인한 것이 아니므로 성공으로 응답합니다.
+        re_status, re_payment = pi_request("GET", f"/payments/{payment_id}", key)
+        if re_status == 200 and isinstance(re_payment, dict):
+            re_st = payment_status(re_payment)
+            if re_st.get("developer_approved") or re_st.get("developer_completed"):
+                log.info("동시 승인 요청 → 이미 승인됨 payment=%s", payment_id)
+                return jsonify(
+                    ok=True,
+                    already_approved=True,
+                    paymentId=payment_id,
+                    product=product_key,
+                    payment=re_payment,
+                )
+        return payment_error(status, data)
     if status != 200:
         return payment_error(status, data)
 
-    return jsonify(ok=True, payment=data)
+    return jsonify(
+        ok=True,
+        already_approved=False,
+        paymentId=payment_id,
+        product=product_key,
+        payment=data,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -368,26 +538,99 @@ def complete_payment():
 
     if not payment_id:
         return jsonify(ok=False, code="bad_request", message="paymentId 가 필요합니다."), 400
-    if not txid:
-        return jsonify(
-            ok=False,
-            code="bad_request",
-            message="txid(블록체인 거래 번호)가 필요합니다.",
-        ), 400
 
+    # (1) 완료 처리 전에 Pi 서버의 결제 내용을 먼저 조회해 검증합니다.
+    status, payment = pi_request("GET", f"/payments/{payment_id}", key)
+    if status != 200:
+        return payment_error(status, payment)
+    if not isinstance(payment, dict):
+        return bad_payment_body(status, payment)
+
+    if is_cancelled(payment):
+        return jsonify(ok=False, code="cancelled", message="취소된 결제입니다."), 409
+
+    product_key, _product, error = validate_payment(payment, payment_id)
+    if error is not None:
+        return error
+
+    uid = str(payment.get("user_uid") or "")
+    st = payment_status(payment)
+
+    # (2) 이미 완료된 결제: 완료 API 를 다시 부르지 않고 멱등 응답합니다.
+    #     권한 기록은 payment_id 기준이라 몇 번을 불러도 1회만 부여됩니다.
+    if st.get("developer_completed"):
+        record, newly_granted = grant_entitlement(payment_id, product_key, uid)
+        log.info(
+            "이미 완료된 결제의 완료 요청 payment=%s entitlement_new=%s",
+            payment_id,
+            newly_granted,
+        )
+        return jsonify(
+            ok=True,
+            already_completed=True,
+            paymentId=payment_id,
+            product=product_key,
+            verified=bool(st.get("transaction_verified")),
+            developer_completed=True,
+            entitlement_granted=newly_granted,
+            entitlement=record,
+        )
+
+    if not txid:
+        # 화면이 txid 를 빠뜨린 경우에도, Pi 결제 객체에 기록된 txid 는 쓸 수 있습니다.
+        tx = payment.get("transaction")
+        if isinstance(tx, dict):
+            txid = str(tx.get("txid") or "").strip()
+    if not txid:
+        return (
+            jsonify(
+                ok=False,
+                code="bad_request",
+                message="txid(블록체인 거래 번호)가 필요합니다.",
+            ),
+            400,
+        )
+
+    # (3) 완료 요청
     status, data = pi_request(
         "POST", f"/payments/{payment_id}/complete", key, {"txid": txid}
     )
+    if status == 409:
+        # 동시 완료 요청 등으로 409 가 오면 실제 상태를 확인해 이미 완료됐는지 봅니다.
+        re_status, re_payment = pi_request("GET", f"/payments/{payment_id}", key)
+        if re_status == 200 and isinstance(re_payment, dict):
+            re_st = payment_status(re_payment)
+            if re_st.get("developer_completed"):
+                re_product, _p, re_error = validate_payment(re_payment, payment_id)
+                if re_error is not None:
+                    return re_error
+                record, newly_granted = grant_entitlement(
+                    payment_id, re_product, str(re_payment.get("user_uid") or "")
+                )
+                log.info("동시 완료 요청 → 이미 완료됨 payment=%s", payment_id)
+                return jsonify(
+                    ok=True,
+                    already_completed=True,
+                    paymentId=payment_id,
+                    product=re_product,
+                    verified=bool(re_st.get("transaction_verified")),
+                    developer_completed=True,
+                    entitlement_granted=newly_granted,
+                    entitlement=record,
+                )
+        return payment_error(status, data)
     if status != 200:
         return payment_error(status, data)
 
-    # 완료 응답이 와도 '거래가 실제로 검증되었는지'는 따로 확인하는 것이 안전합니다.
+    # (4) 완료 응답이 와도 '거래가 실제로 검증되었는지'는 따로 확인합니다.
     verify_status, verified = pi_request("GET", f"/payments/{payment_id}", key)
-    vstatus = (verified.get("status") or {}) if verify_status == 200 else {}
-    tx_verified = bool(vstatus.get("transaction_verified"))
-    completed = bool(vstatus.get("developer_completed"))
+    vst = payment_status(verified) if verify_status == 200 and isinstance(verified, dict) else {}
+    tx_verified = bool(vst.get("transaction_verified"))
+    completed = bool(vst.get("developer_completed"))
 
-    if verify_status == 200 and not (tx_verified and completed):
+    if verify_status != 200:
+        log.warning("완료 후 상태 조회 실패 payment=%s status=%s", payment_id, verify_status)
+    elif not (tx_verified and completed):
         log.warning(
             "완료 응답 후 상태 확인 필요 payment=%s verified=%s completed=%s",
             payment_id,
@@ -395,10 +638,19 @@ def complete_payment():
             completed,
         )
 
+    # 완료 요청이 200 으로 수락됐으므로 Pi 쪽 결제는 성립한 것으로 보고,
+    # 이용 권한은 payment_id 기준으로 1회만 기록합니다.
+    record, newly_granted = grant_entitlement(payment_id, product_key, uid)
+
     return jsonify(
         ok=True,
+        already_completed=False,
+        paymentId=payment_id,
+        product=product_key,
         verified=tx_verified,
         developer_completed=completed,
+        entitlement_granted=newly_granted,
+        entitlement=record,
         payment=data,
     )
 
