@@ -411,8 +411,9 @@ def add_pi_headers(resp):
     # X-Frame-Options 를 보내면 샌드박스 iframe 안에서 앱이 차단됩니다.
     resp.headers.pop("X-Frame-Options", None)
 
+    # Pi App Studio 미리보기는 *.piappengine.com 하위 호스트에서 앱을 iframe 으로 띄웁니다.
     resp.headers["Content-Security-Policy"] = (
-        "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com; "
+        "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com https://*.piappengine.com; "
         "connect-src 'self' https://socialchain.app https://api.minepi.com https://sdk.minepi.com; "
         "script-src 'self' 'unsafe-inline' https://sdk.minepi.com; "
         "style-src 'self' 'unsafe-inline'; "
