@@ -48,6 +48,16 @@ if load_dotenv is not None:
     load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 PI_API_BASE = os.environ.get("PI_API_BASE", "https://api.minepi.com/v2")
+
+# Pi App Studio(앱 스튜디오) 로그인 확인 주소 -------------------------------
+# 브라우저가 Pi.authenticate 로 받은 accessToken 을 이 주소로 보내면,
+# App Studio 가 검증한 사용자 정보(sessionToken, user)를 돌려 줍니다.
+# (Pi 플랫폼의 구 API 인 /v2/me 대신 이 주소를 씁니다.)
+APP_STUDIO_AUTH_URL = os.environ.get(
+    "APP_STUDIO_AUTH_URL",
+    "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login",
+)
+
 PORT = int(os.environ.get("PORT", "5000"))
 
 # 유료 상품 목록 -------------------------------------------------------------
@@ -150,6 +160,22 @@ def lib_files(filename: str):
     return send_from_directory(os.path.join(BASE_DIR, "lib"), filename)
 
 
+@app.get("/pi-app-validation.txt")
+def pi_app_validation():
+    """Pi App Studio 앱 검증 파일.
+
+    App Studio 가 앱 소유를 확인할 때 요청하는 파일입니다.
+    파일 내용을 그대로 text/plain 으로 돌려줍니다.
+    (이 경로를 따로 처리하므로 다른 라우트가 가로채지 않습니다.)
+    """
+    path = os.path.join(BASE_DIR, "pi-app-validation.txt")
+    if not os.path.isfile(path):
+        return ("pi-app-validation.txt 파일이 아직 없습니다.\n", 404, {"Content-Type": "text/plain"})
+    with open(path, "r", encoding="utf-8") as fp:
+        token = fp.read().strip()
+    return (token, 200, {"Content-Type": "text/plain"})
+
+
 @app.get("/validation-key.txt")
 def validation_key():
     """도메인 소유 확인용 파일.
@@ -185,33 +211,62 @@ def health():
 
 
 # ---------------------------------------------------------------------------
-# 로그인 확인: 사용자 토큰으로 /me 조회 (선택 기능이지만 권장)
+# 로그인 확인: accessToken 을 App Studio 에서 교환 (Pi Auth)
 # ---------------------------------------------------------------------------
-@app.get("/api/me")
-def me():
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
-        return jsonify(ok=False, code="no_token", message="사용자 토큰이 없습니다."), 401
+@app.post("/api/auth/login")
+def auth_login():
+    """Pi.authenticate 로 받은 accessToken 만 받아 App Studio 에서 사용자 확인.
+
+    - 브라우저가 함께 보낸 uid/username 은 읽지도, 믿지도 않습니다.
+    - 서버가 App Studio 백엔드에 accessToken 을 보내고, 그 응답의 user 만 씁니다.
+    """
+    body = request.get_json(silent=True) or {}
+    access_token = str(body.get("accessToken", "")).strip()
+    if not access_token:
+        return jsonify(ok=False, code="bad_request", message="accessToken 이 필요합니다."), 400
 
     try:
-        resp = requests.get(
-            f"{PI_API_BASE}/me",
-            headers={"Authorization": auth},
+        resp = requests.post(
+            APP_STUDIO_AUTH_URL,
+            json={"accessToken": access_token},
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
             timeout=15,
         )
-    except requests.RequestException:
-        return jsonify(ok=False, code="network", message="Pi 서버와 통신하지 못했습니다."), 502
+    except requests.RequestException as exc:
+        log.warning("App Studio 로그인 통신 실패: %s", exc)
+        return (
+            jsonify(ok=False, code="network", message="로그인 서버와 통신하지 못했습니다."),
+            502,
+        )
 
-    if resp.status_code != 200:
-        return jsonify(
-            ok=False,
-            code="invalid_token",
-            message="로그인 정보를 확인하지 못했습니다.",
-            pi_status=resp.status_code,
-        ), 401
+    try:
+        data = resp.json()
+    except ValueError:
+        data = {}
 
-    data = resp.json()
-    return jsonify(ok=True, uid=data.get("uid"), username=data.get("username"))
+    if resp.status_code != 200 or not isinstance(data, dict) or not data.get("user"):
+        log.warning(
+            "App Studio 로그인 거부 status=%s body=%s", resp.status_code, str(data)[:300]
+        )
+        return (
+            jsonify(
+                ok=False,
+                code="invalid_token",
+                message="로그인 정보를 확인하지 못했습니다.",
+                pi_status=resp.status_code,
+            ),
+            401,
+        )
+
+    user = data.get("user") or {}
+    log.info("App Studio 로그인 성공 uid=%s", str(user.get("uid"))[:12])
+    return jsonify(
+        ok=True,
+        uid=user.get("uid"),
+        username=user.get("username"),
+        user={"uid": user.get("uid"), "username": user.get("username")},
+        sessionToken=data.get("sessionToken"),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -365,7 +420,7 @@ def add_pi_headers(resp):
         "base-uri 'self'"
     )
 
-    if request.path.startswith("/api/") or request.path == "/":
+    if request.path.startswith("/api/") or request.path in ("/", "/pi-app-validation.txt"):
         resp.headers["Cache-Control"] = "no-store"
     return resp
 

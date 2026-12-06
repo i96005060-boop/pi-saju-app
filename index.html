@@ -327,14 +327,14 @@
    사주 한 스푼 · 프론트엔드
    ---------------------------------------------------------------------
    ※ Pi SDK 설정 ------------------------------------------------------
-   - sandbox: true  → 테스트넷(Staging) 앱과 연결됩니다. (지금 단계)
-   - 실제 출시(Production)할 때는 sandbox: false 로 바꾸고,
-     프로덕션 앱을 새로 만들어 그 콘솔의 API 키를 서버 .env 에 넣습니다.
+   - Pi.init({ version: "2.0" }) 만 사용합니다. 실행 환경(테스트넷/메인넷)은
+     Pi Browser / App Studio 가 자동으로 감지하므로 별도 옵션을 넘기지 않습니다.
+   - 로그인은 Pi.authenticate 로 받은 accessToken 만 서버(/api/auth/login)로 보내고,
+     서버가 App Studio 에서 확인한 user 만 화면에 사용합니다.
    ===================================================================== */
-const PI_SANDBOX = true;                 // ← 테스트넷이면 true, 실제 출시면 false
 
 // 지금 앱이 어디에서 실행 중인지 구분합니다.
-//  - Pi Browser 안에서 직접 열었거나 샌드박스(iframe) 안이면 Pi 기능을 쓸 수 있어요.
+//  - Pi Browser 안에서 직접 열었거나 Pi 앱 iframe 안이면 Pi 기능을 쓸 수 있어요.
 //  - 일반 브라우저(크롬/사파리)로 열면 ‘미리보기 모드’로 무료 기능만 동작합니다.
 const IN_PI_BROWSER = /PiBrowser|Pi Browser/i.test(navigator.userAgent || "");
 const IN_IFRAME = (()=>{ try { return window.top !== window.self; } catch(e){ return true; } })();
@@ -1284,21 +1284,26 @@ async function onIncompletePaymentFound(payment){
 async function login(){
   if (state.piContext === "preview" || !window.Pi || !state.piReady){
     showBanner();
-    toast("Pi 로그인은 Pi Browser(또는 샌드박스)에서만 됩니다. 지금은 미리보기 모드예요.", 3000);
+    toast("Pi 로그인은 Pi Browser 에서만 됩니다. 지금은 미리보기 모드예요.", 3000);
     return;
   }
   try {
     const auth = await Pi.authenticate(["username","payments"], onIncompletePaymentFound);
-    state.user = auth.user || null;
-    state.accessToken = auth.accessToken;
+    const accessToken = auth && auth.accessToken;
+    if (!accessToken) throw new Error("accessToken 을 받지 못했습니다.");
+
+    // 받은 accessToken 만 서버로 보냅니다.
+    // 화면이 받은 uid/username 은 신뢰하지 않고, 서버가 App Studio 에서 확인한 user 를 씁니다.
+    const r = await postJSON("/api/auth/login", { accessToken });
+    if (!r.ok || !r.data || !r.data.ok || !r.data.user){
+      throw new Error((r.data && r.data.message) || "서버에서 로그인을 확인하지 못했습니다.");
+    }
+
+    state.accessToken = accessToken;
+    state.sessionToken = r.data.sessionToken || null;
+    state.user = r.data.user;            // 서버가 검증한 사용자 정보만 사용
     updateLoginButton();
     if (state.user) toast(`안녕하세요 @${state.user.username} 님!`, 2200);
-    // 서버에서도 사용자를 확인(권장) — 실패해도 화면은 계속 동작
-    if (state.accessToken){
-      fetch("/api/me", { headers:{ Authorization:`Bearer ${state.accessToken}` } })
-        .then(r=>r.json()).then(d=>{ if (d && d.ok) state.verifiedUid = d.uid; })
-        .catch(()=>{});
-    }
   } catch(err){
     console.warn("authenticate failed", err);
     if (String(err && err.message || err).toLowerCase().includes("cancel")) toast("로그인을 취소했어요.");
@@ -1326,9 +1331,7 @@ function showBanner(){
 
   if (state.piContext === "preview"){
     b.innerHTML = `<b>미리보기 모드</b> — 지금은 일반 브라우저예요. 무료 기능(사주·운세·타로·궁합)은 모두 볼 수 있고,
-      <b>Pi 로그인과 결제</b>는 Pi Browser(또는 Pi 샌드박스)에서 이 주소를 열면 동작합니다.`;
-  } else if (PI_SANDBOX){
-    b.innerHTML = `<b>테스트넷(Staging) 모드</b> — 결제는 실제 돈이 아닌 <b>테스트 파이(Test-Pi)</b>로 이뤄집니다.`;
+      <b>Pi 로그인과 결제</b>는 Pi Browser 에서 이 주소를 열면 동작합니다.`;
   } else {
     b.innerHTML = `<b>Pi Browser 연결됨</b> — Pi 로그인과 결제를 사용할 수 있어요.`;
   }
@@ -1491,9 +1494,9 @@ async function checkServer(){
 async function initPi(){
   if (!window.Pi){ state.piContext = "preview"; showBanner(); updateLoginButton(); return; }
   try {
-    await Pi.init({ version:"2.0", sandbox: PI_SANDBOX });
+    await Pi.init({ version:"2.0" });
     state.piReady = true;
-    state.piContext = IN_PI_BROWSER ? "browser" : (IN_IFRAME ? "sandbox" : "preview");
+    state.piContext = IN_PI_BROWSER ? "browser" : (IN_IFRAME ? "iframe" : "preview");
   } catch(e){
     console.warn("Pi.init failed", e);
     state.piReady = false;
